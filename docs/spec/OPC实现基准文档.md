@@ -226,6 +226,7 @@
 | ADR-012 | 摘要使用独立线程池，最多一个摘要任务并发 | 保持 202 异步语义，不阻塞请求和解析子进程 | 在 HTTP 请求内同步调用模型 |
 | ADR-013 | 数据库迁移使用 `PRAGMA user_version` 和顺序 SQL 文件 | 空库和已有库共用可追踪升级路径 | 只修改建表 SQL 而无迁移 |
 | ADR-014 | 匿名分享和 API Token 使用进程内限流 | 防止公开链接和外部接口无限消耗模型额度 | 依赖付费配额占位函数提供安全边界 |
+| ADR-015 | 查找归一化先做 Unicode NFKC、大小写折叠，再仅删除拉丁字母与数字之间的连接符 | 让 `GPT-4`、`gpt4`、`ＧＰＴ４` 得到同一 token，同时保留日期、小数和百分号的可区分语义 | 删除所有单字 token，或改写 `2025-2026`、`3.14`、`50%` 的数字分隔符 |
 
 ### 4.2 运行模型
 
@@ -1005,7 +1006,7 @@ def search(workspace_id: str, query: str, top_k: int) -> list[Chunk]: ...
 步骤：
 
 1. 当前问题与上一轮用户问题拼接为检索文本；工作区没有历史时只用当前问题。
-2. 使用同一个 `normalize_tokens(text)` 处理索引和查询：`jieba.lcut_for_search`、读取 `STOPWORDS_FILE`、统一小写、按 `TOKEN_RULES_FILE` 归一化数字与连字符。`zh_stopwords.txt` 保存多字停用词；`token_rules.json` 的 `single_char_stopwords` 保存明确的单字虚词，禁止无差别删除所有单字 token。`GPT-4`、`gpt4` 和 `ＧＰＴ４` 必须得到同一 token。保留有检索意义的数字、页码、量词和实体词。
+2. 使用同一个 `normalize_tokens(text)` 处理索引和查询：`jieba.lcut_for_search`、读取 `STOPWORDS_FILE`、统一小写、按 `TOKEN_RULES_FILE` 归一化数字与连字符。`zh_stopwords.txt` 保存多字停用词；`token_rules.json` 的 `single_char_stopwords` 保存明确的单字虚词，禁止无差别删除所有单字 token。`GPT-4`、`gpt4` 和 `ＧＰＴ４` 必须得到同一 token。保留有检索意义的数字、页码、量词和实体词。归一化顺序固定为：Unicode NFKC、`casefold()`、压缩空白、删除拉丁字母与数字之间的 `-`；纯数字之间的 `-` 不删除。
 3. 生成 FTS5 `OR` 查询，所有 token 都做引号转义。
 4. 只连接同工作区、状态为 `ready` 的文档 chunks。
 5. SQL：

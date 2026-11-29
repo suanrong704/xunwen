@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "unicode_form": "NFKC",
+  "casefold": true,
+  "remove_hyphen_pattern": "(?<=[A-Za-z])-(?=[0-9])|(?<=[0-9])-(?=[A-Za-z])",
+  "preserve_numeric_hyphen": true,
+  "single_char_stopwords": [
+    "的",
+    "了",
+    "和",
+    "与",
+    "及",
+    "或",
+    "在",
+    "是",
+    "将",
+    "把",
+    "对",
+    "从",
+    "为",
+    "中",
+    "上",
+    "下"
+  ]
+}

@@ -19,6 +19,7 @@
 | 012 | 摘要使用并发上限为 1 的独立线程池 | Accepted | 2026-11-29 |
 | 013 | 数据库迁移使用 PRAGMA user_version | Accepted | 2026-11-29 |
 | 014 | 匿名分享和 API Token 使用进程内限流 | Accepted | 2026-11-29 |
+| 015 | 查找文本使用确定性 Unicode NFKC 与连字符归一化 | Accepted | 2026-11-29 |
 
 ## Creating a New ADR
 
