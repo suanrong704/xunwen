@@ -1,7 +1,7 @@
 # 循文 P0 开发规格与验收基准
 
-> 文档状态：V2.8  
-> 生效日期：2026-11-29  
+> 文档状态：V2.9  
+> 生效日期：2026-11-30  
 > 适用范围：结课版 P0 的产品行为、技术契约、验收标准和发布边界  
 > 自研代码许可：Apache-2.0
 
@@ -227,6 +227,8 @@
 | ADR-013 | 数据库迁移使用 `PRAGMA user_version` 和顺序 SQL 文件 | 空库和已有库共用可追踪升级路径 | 只修改建表 SQL 而无迁移 |
 | ADR-014 | 匿名分享和 API Token 使用进程内限流 | 防止公开链接和外部接口无限消耗模型额度 | 依赖付费配额占位函数提供安全边界 |
 | ADR-015 | 查找归一化先做 Unicode NFKC、大小写折叠，再仅删除拉丁字母与数字之间的连接符 | 让 `GPT-4`、`gpt4`、`ＧＰＴ４` 得到同一 token，同时保留日期、小数和百分号的可区分语义 | 删除所有单字 token，或改写 `2025-2026`、`3.14`、`50%` 的数字分隔符 |
+| ADR-016 | chunk 以页码为硬边界；短结构块不跨节、不跨页合并，并记录 `short_chunk` 警告 | 引用页码正确性优先于 chunk 长度整齐，避免多页内容被压缩到起始页 | 为凑足 `CHUNK_MIN_CHARS` 而跨节或跨页合并 |
+| ADR-017 | 查找归一化将中文年月日确定性地转换为 ISO 日期 | 同一日期在 Word 与 CSV 中可被相同查询命中 | 为不同来源保存互不相干的日期 token |
 
 ### 4.2 运行模型
 
@@ -975,6 +977,8 @@ GET /licenses.json
 4. 表格整块保留；超过 `TABLE_CHUNK_MAX_CHARS` 按完整行组切分。
 5. 每块写入 `page_no`、`section`、`char_start`、`char_end` 和 `tokens`。
 6. `tokens` 为 `jieba.lcut_for_search(text)` 的词数。
+7. 页码是 chunk 的硬边界，任何 chunk 不得跨页。同一页面内可将同节句子聚合到目标长度，但不得为了达到 `CHUNK_MIN_CHARS` 跨节合并。
+8. 同一页同一节的最后一个结构块不足 `CHUNK_MIN_CHARS` 时独立成块，并在解析 meta 的 `warnings` 中记录 `short_chunk`；不得与下一页或下一节合并。
 
 写入顺序：
 
@@ -1006,7 +1010,7 @@ def search(workspace_id: str, query: str, top_k: int) -> list[Chunk]: ...
 步骤：
 
 1. 当前问题与上一轮用户问题拼接为检索文本；工作区没有历史时只用当前问题。
-2. 使用同一个 `normalize_tokens(text)` 处理索引和查询：`jieba.lcut_for_search`、读取 `STOPWORDS_FILE`、统一小写、按 `TOKEN_RULES_FILE` 归一化数字与连字符。`zh_stopwords.txt` 保存多字停用词；`token_rules.json` 的 `single_char_stopwords` 保存明确的单字虚词，禁止无差别删除所有单字 token。`GPT-4`、`gpt4` 和 `ＧＰＴ４` 必须得到同一 token。保留有检索意义的数字、页码、量词和实体词。归一化顺序固定为：Unicode NFKC、`casefold()`、压缩空白、删除拉丁字母与数字之间的 `-`；纯数字之间的 `-` 不删除。
+2. 使用同一个 `normalize_tokens(text)` 处理索引和查询：`jieba.lcut_for_search`、读取 `STOPWORDS_FILE`、统一小写、按 `TOKEN_RULES_FILE` 归一化数字与连字符。`zh_stopwords.txt` 保存多字停用词；`token_rules.json` 的 `single_char_stopwords` 保存明确的单字虚词，禁止无差别删除所有单字 token。`GPT-4`、`gpt4` 和 `ＧＰＴ４` 必须得到同一 token。保留有检索意义的数字、页码、量词和实体词。归一化顺序固定为：Unicode NFKC、`casefold()`、压缩空白、把 `YYYY 年 M 月 D 日` 转换为零填充的 `YYYY-MM-DD`、删除拉丁字母与数字之间的 `-`；纯数字之间原有的 `-` 不删除。
 3. 生成 FTS5 `OR` 查询，所有 token 都做引号转义。
 4. 只连接同工作区、状态为 `ready` 的文档 chunks。
 5. SQL：
@@ -1398,11 +1402,14 @@ else:
 
 **AC-22 阈值校准与检索质量**
 
-- `evaluation/corpus/` 在 M0 冻结：study、job、create 各 3–5 份实际演示文档，`evaluation/corpus.sha256` 记录每个文件摘要，`evaluation/freeze.md` 记录场景目录和文件清单。
+- `evaluation/corpus/` 在 M0 冻结：study、job、create 各 3–5 份实际演示文档，`evaluation/corpus.sha256` 记录每个文件摘要，`evaluation/freeze.md` 记录场景目录和文件清单。study 的 PDF 至少 10 页，job 和 create 的 PDF 各至少 8 页；每页至少 400 个非空白字符。每份 DOCX 至少 1200 个非空白字符；XLSX 和 CSV 各至少 15 个非空数据行。
 - `evaluation/cases.json` 固定包含 45 题：study、job、create 各 15 题，每个场景含 5 道知识库无答案题。
+- 每个场景的无答案题中至少 3 道为强负样本：问题至少包含 2 个已出现在该场景语料中的内容 token，同时至少一个决定答案的年份、对象、条件、资格、渠道或章节事实缺失。无答案题使用 `negative_strength` 记录 `strong` 或 `weak`。
+- M0 用页面文本作为 chunk 前的覆盖代理；每道强负样本的页面级最佳覆盖率必须在 `0.20–0.45`（含边界）。M1/M2 仍需报告实际 chunk 覆盖率，不能把页面代理替代最终门禁。
+- 每个场景至少 1 道同文档跨页题，不得全部由跨文档题代替；每道可回答题的每个 `expected_target` 页面至少出现 1 个 `acceptable_keywords`。同一关键词出现在单份多页 PDF 的 4 页及以上时，必须替换或在 `freeze.md` 说明理由。
 - 45 题必须在开始 M1 实现前完成人工审核和冻结；`evaluation/cases.sha256` 记录文件摘要，`evaluation/freeze.md` 记录审核人、日期、语料版本和冻结结论。
-- 每题记录 `id`、`scenario`、`question`、`answerable`、`expected_targets`、`acceptable_keywords`；`expected_targets` 是 `[{doc, page}]` 数组，`doc` 必须等于该场景冻结语料中的 `documents.filename`。
-- `precheck.json` 从 `cases.json` 选取 12 题，保留完整 `expected_targets` 和关键词。
+- 每题记录 `id`、`scenario`、`question`、`answerable`、`expected_targets`、`acceptable_keywords`；无答案题额外记录 `negative_strength`。`expected_targets` 是 `[{doc, page}]` 数组，`doc` 必须等于该场景冻结语料中的 `documents.filename`。
+- `precheck.json` 从 `cases.json` 选取 12 题，保留完整字段。三个场景各 4 题，每场景至少 1 道直接事实题和 1 道来自 XLSX 或 CSV 的表格题。
 - 对可回答题，至少一个 `(citation.doc, citation.page)` 命中 `expected_targets` 中的 `(doc, page)`，且位于前 `PROMPT_TOP_N` 个 citation 中，才记为检索命中。
 - 对无答案题，`state` 必须为 `none`。
 - citation 的文档名和页码必须同时属于该题的 `expected_targets`。

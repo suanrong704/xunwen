@@ -2,6 +2,7 @@
   "version": 1,
   "unicode_form": "NFKC",
   "casefold": true,
+  "chinese_date_pattern": "(?<!\\d)(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日(?!\\d)",
   "remove_hyphen_pattern": "(?<=[A-Za-z])-(?=[0-9])|(?<=[0-9])-(?=[A-Za-z])",
   "preserve_numeric_hyphen": true,
   "single_char_stopwords": [

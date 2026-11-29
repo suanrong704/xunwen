@@ -10,6 +10,7 @@ import jieba
 from backend.config import STOPWORDS_FILE, TOKEN_RULES_FILE
 
 _WHITESPACE_RE = re.compile(r"\s+")
+_ISO_DATE_RE = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
 
 
 @lru_cache(maxsize=1)
@@ -38,8 +39,33 @@ def normalize_lookup_text(text: str) -> str:
     if rules.get("casefold", True):
         normalized = normalized.casefold()
     normalized = normalized.replace("\u3000", " ")
+    date_pattern = rules.get("chinese_date_pattern")
+    if date_pattern:
+        normalized = re.sub(
+            date_pattern,
+            lambda match: (
+                f"{int(match.group(1)):04d}-"
+                f"{int(match.group(2)):02d}-"
+                f"{int(match.group(3)):02d}"
+            ),
+            normalized,
+        )
     normalized = re.sub(rules["remove_hyphen_pattern"], "", normalized)
     return _WHITESPACE_RE.sub(" ", normalized).strip()
+
+
+def _tokenize_segment(text: str, stopwords: frozenset[str]) -> list[str]:
+    if not text:
+        return []
+    tokens: list[str] = []
+    for raw_token in jieba.lcut_for_search(text):
+        token = raw_token.strip()
+        if not token or not any(char.isalnum() for char in token):
+            continue
+        if token in stopwords:
+            continue
+        tokens.append(token)
+    return tokens
 
 
 def normalize_tokens(text: str) -> list[str]:
@@ -48,11 +74,10 @@ def normalize_tokens(text: str) -> list[str]:
         return []
     stopwords = _load_stopwords()
     tokens: list[str] = []
-    for raw_token in jieba.lcut_for_search(normalized):
-        token = raw_token.strip()
-        if not token or not any(char.isalnum() for char in token):
-            continue
-        if token in stopwords:
-            continue
-        tokens.append(token)
+    cursor = 0
+    for match in _ISO_DATE_RE.finditer(normalized):
+        tokens.extend(_tokenize_segment(normalized[cursor : match.start()], stopwords))
+        tokens.append(match.group(0))
+        cursor = match.end()
+    tokens.extend(_tokenize_segment(normalized[cursor:], stopwords))
     return tokens

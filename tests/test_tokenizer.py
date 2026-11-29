@@ -17,6 +17,13 @@ class TokenizerTest(unittest.TestCase):
         self.assertEqual(normalize_lookup_text("3.14"), "3.14")
         self.assertEqual(normalize_lookup_text("50%"), "50%")
 
+    def test_chinese_date_normalizes_to_iso(self):
+        self.assertEqual(
+            normalize_lookup_text("2026 年 6 月 1 日"),
+            "2026-06-01",
+        )
+        self.assertIn("2026-06-01", normalize_tokens("截止日期为 2026 年 6 月 1 日"))
+
     def test_single_char_policy_is_explicit(self):
         self.assertNotIn("的", normalize_tokens("课程的考勤规则"))
         self.assertIn("课", normalize_tokens("课"))

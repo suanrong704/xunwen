@@ -216,8 +216,10 @@ test(AC-09): cover SSE citation ordering
 - 建立 `backend/resources/zh_stopwords.txt` 和 `token_rules.json`，并为 `GPT-4/gpt4/ＧＰＴ４` 等归一化形式写测试。
 - 建立 `backend/migrations/001_init.sql` 和 `PRAGMA user_version` 迁移入口。
 - 建立 `evaluation/corpus/`：study、job、create 各 3–5 份实际演示文档，生成 `evaluation/corpus.sha256` 并在 `freeze.md` 记录清单。
+- 语料 PDF 页密度满足 AC-22：study 至少 10 页，job、create 各至少 8 页，每页至少 400 个非空白字符；DOCX 至少 1200 字，XLSX/CSV 至少 15 个数据行。
 - 基于冻结语料建立完整 `evaluation/cases.json`：45 题，每题记录一个或多个 `expected_targets: [{doc, page}]` 和可接受关键词，其中每个场景 5 道无答案题。
 - 从冻结集选择 12 题写入 `evaluation/precheck.json`：三个场景各 4 题，合计 4 道无答案题；建议无答案分布为 study 2、job 1、create 1。
+- 每个场景至少 3 道强负样本，并记录 `negative_strength`；至少 1 道同文档跨页题；预评测每个场景至少 1 道 XLSX 或 CSV 表格题。
 - 人工审核所有题目、`expected_targets`、关键词、answerable 标签和预评测题号，写 `evaluation/freeze.md` 并生成 `evaluation/cases.sha256`；`freeze.md` 同时记录语料清单和 `precheck.json` 摘要。
 - 校验每个 `expected_targets.doc` 都存在于对应场景冻结语料中，且同一场景内文件名不重复。
 - 使用 `pip-licenses` 生成第一版许可数据，使用 `pip-audit` 生成漏洞结果。

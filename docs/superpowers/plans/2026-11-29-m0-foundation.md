@@ -838,13 +838,13 @@ git commit -m "test(AC-04): add fixed parsing fixtures"
 ## Task 6: 生成并验证九份演示语料
 
 **Files:**
-- Create: `evaluation/corpus/study/课程大纲.pdf`（12 页）
+- Create: `evaluation/corpus/study/课程大纲.pdf`（10 页）
 - Create: `evaluation/corpus/study/研究方法讲义.docx`
 - Create: `evaluation/corpus/study/成绩构成.xlsx`
-- Create: `evaluation/corpus/job/产品运营岗位JD.pdf`
+- Create: `evaluation/corpus/job/产品运营岗位JD.pdf`（8 页）
 - Create: `evaluation/corpus/job/候选人简历.docx`
 - Create: `evaluation/corpus/job/技能矩阵.xlsx`
-- Create: `evaluation/corpus/create/品牌内容指南.pdf`
+- Create: `evaluation/corpus/create/品牌内容指南.pdf`（8 页）
 - Create: `evaluation/corpus/create/内容策划案.docx`
 - Create: `evaluation/corpus/create/选题清单.csv`
 - Create: `tools/validate_corpus.py`
@@ -877,9 +877,10 @@ Expected: FAIL，因为语料目录尚未创建。
 
 内容必须是公开安全的虚构示例，不含真实个人、公司或私密数据：
 
-- `study`：12 页课程大纲；第 7 页只出现一次“实验报告须在第 7 天 24:00 前提交”；研究方法讲义含标题层级和表格；成绩构成含评分权重表。
-- `job`：产品运营岗位 JD 含职责、年限和技能表；候选人简历含项目经历；技能矩阵含工具熟练度。
-- `create`：品牌内容指南含语气和禁用表达；内容策划案含周计划表；选题清单 CSV 含渠道、主题和优先级。
+- `study`：10 页课程大纲；第 7 页只出现一次“实验报告须在第 7 天 24:00 前提交”；研究方法讲义至少 1200 字并含标题层级和表格；成绩构成至少 15 个数据行。
+- `job`：8 页产品运营岗位 JD，含职责、年限和技能表；候选人简历至少 1200 字并含项目经历；技能矩阵至少 15 个数据行。
+- `create`：8 页品牌内容指南，含语气和禁用表达；内容策划案至少 1200 字并含周计划表；选题清单 CSV 至少 15 个数据行。
+- 三份 PDF 每页至少 400 个非空白字符。
 
 PDF 文档必须保留真实文本层；不得使用扫描图片。DOCX/XLSX/CSV 使用 UTF-8。
 
@@ -934,8 +935,11 @@ git commit -m "test(AC-22): add fixed public demonstration corpus"
 - 可回答题每个 target 的 `doc` 属于对应场景语料。
 - 可回答题至少有 1 个 target 和 2 个关键词。
 - 无答案题两个数组均为空。
+- 无答案题记录 `negative_strength`，每场景至少 3 道 `strong`。
+- 每个场景至少有 1 道同文档跨页题。
 - `precheck.json` 正好 12 题，每场景 4 题。
 - precheck 的无答案分布为 study 2、job 1、create 1。
+- precheck 每个场景至少有 1 道 XLSX 或 CSV 表格题。
 - precheck 的 `id` 均存在于 cases。
 
 - [ ] **Step 2: 运行并确认失败**
@@ -1002,7 +1006,7 @@ Expected: FAIL，因为 `cases.json` 和 `precheck.json` 尚不存在。
 
 - [ ] **Step 5: 建立 12 题预评测**
 
-每个场景选 4 题，至少包含 1 道直接事实题和 1 道表格题；优先选第 5–15 页的题，避开边界题。无答案题按 study 2、job 1、create 1 抽取。
+每个场景选 4 题，至少包含 1 道直接事实题和 1 道 XLSX/CSV 表格题；优先选文档中部题，避开边界题和跨文档题。无答案题按 study 2、job 1、create 1 抽取。
 
 - [ ] **Step 6: 运行题集校验**
 
@@ -1193,7 +1197,7 @@ git push origin m0
 
 ## Plan Self-Review
 
-- **Spec coverage:** M0 的 Git、公开仓库 URL、虚拟环境和锁文件、Python/SQLite/pdfplumber 验证、项目文档、解析 fixtures、Pico 资产、停用词与 token 规则、迁移入口、9 份冻结语料、45 题、12 题预评测、许可与漏洞检查均有独立任务。
+- **Spec coverage:** M0 的 Git、公开仓库 URL、虚拟环境和锁文件、Python/SQLite/pdfplumber 验证、项目文档、解析 fixtures、Pico 资产、停用词与 token 规则、迁移入口、9 份页密度足够的语料、45 题、12 题预评测、许可与漏洞检查均有独立任务。
 - **Scope check:** 本计划只覆盖 M0。M1–M6 必须各自建立独立计划，避免在一个计划中混合 API、检索、SSE、分享和发布。
 - **Placeholder scan:** 文件命名、依赖版本、测试命令、题量、分布、冻结文件和门禁步骤均已确定；唯一由实际下载或计算产生的摘要明确要求写入真实值，不预填伪造值。
 - **Type consistency:** `Settings.load()`、`connect()`、`migrate()`、`normalize_lookup_text()` 和 `normalize_tokens()` 的名称与返回类型在任务间一致。

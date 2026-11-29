@@ -1,5 +1,6 @@
 import json
 import csv
+import sys
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -9,6 +10,10 @@ import openpyxl
 import pdfplumber
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "app"))
+
+from backend.services.tokenizer import normalize_lookup_text, normalize_tokens
+
 EVALUATION = ROOT / "evaluation"
 CORPUS = EVALUATION / "corpus"
 CASES_PATH = EVALUATION / "cases.json"
@@ -38,6 +43,13 @@ def document_page_count(path: Path) -> int:
 
         return len(Presentation(path).slides)
     return 1
+
+
+def document_pages(path: Path) -> list[str]:
+    if path.suffix.lower() == ".pdf":
+        with pdfplumber.open(path) as pdf:
+            return [page.extract_text() or "" for page in pdf.pages]
+    return [target_text(path, 1)]
 
 
 def target_text(path: Path, page: int) -> str:
@@ -83,6 +95,62 @@ class EvaluationTest(unittest.TestCase):
         )
         self.assertEqual(no_answer, {scenario: 5 for scenario in SCENARIOS})
 
+    def test_strong_negative_ratio(self):
+        for scenario in SCENARIOS:
+            negatives = [
+                case
+                for case in self.cases
+                if case["scenario"] == scenario and not case["answerable"]
+            ]
+            self.assertEqual(
+                {case.get("negative_strength") for case in negatives} - {"strong", "weak"},
+                set(),
+            )
+            self.assertGreaterEqual(
+                sum(
+                    case.get("negative_strength") == "strong"
+                    for case in negatives
+                ),
+                3,
+            )
+            scenario_tokens = set()
+            for path in corpus_files(scenario).values():
+                scenario_tokens.update(
+                    normalize_tokens("\n".join(document_pages(path)))
+                )
+            for case in negatives:
+                if case.get("negative_strength") != "strong":
+                    continue
+                question_tokens = set(normalize_tokens(case["question"]))
+                self.assertGreaterEqual(
+                    len(question_tokens & scenario_tokens),
+                    2,
+                    case["id"],
+                )
+                self.assertGreaterEqual(
+                    len(question_tokens - scenario_tokens),
+                    1,
+                    case["id"],
+                )
+
+    def test_strong_negative_page_coverage_band(self):
+        for case in self.cases:
+            if case.get("negative_strength") != "strong":
+                continue
+            question_tokens = set(normalize_tokens(case["question"]))
+            best_coverage = 0.0
+            for path in corpus_files(case["scenario"]).values():
+                for page_text in document_pages(path):
+                    page_tokens = set(normalize_tokens(page_text))
+                    coverage = (
+                        len(question_tokens & page_tokens) / len(question_tokens)
+                        if question_tokens
+                        else 0.0
+                    )
+                    best_coverage = max(best_coverage, coverage)
+            self.assertGreaterEqual(best_coverage, 0.20, case["id"])
+            self.assertLessEqual(best_coverage, 0.450000001, case["id"])
+
     def test_ids_and_questions_are_unique(self):
         ids = [case["id"] for case in self.cases]
         questions = [case["question"] for case in self.cases]
@@ -119,9 +187,39 @@ class EvaluationTest(unittest.TestCase):
                         f"{case['id']} keyword missing from "
                         f"{target['doc']} page {target['page']}",
                     )
+                    if files[target["doc"]].suffix.lower() == ".pdf":
+                        pages = document_pages(files[target["doc"]])
+                        if len(pages) >= 4:
+                            for keyword in case["acceptable_keywords"]:
+                                normalized_keyword = normalize_lookup_text(keyword)
+                                count = sum(
+                                    normalized_keyword
+                                    in normalize_lookup_text(page_text)
+                                    for page_text in pages
+                                )
+                                self.assertLess(
+                                    count,
+                                    4,
+                                    f"{case['id']} high-frequency keyword "
+                                    f"{keyword!r}: {count}/{len(pages)} pages",
+                                )
             else:
                 self.assertEqual(case["expected_targets"], [])
                 self.assertEqual(case["acceptable_keywords"], [])
+
+    def test_same_document_cross_page_coverage(self):
+        for scenario in SCENARIOS:
+            qualifying = []
+            for case in self.cases:
+                if case["scenario"] != scenario or not case["answerable"]:
+                    continue
+                targets = case["expected_targets"]
+                if len(targets) < 2:
+                    continue
+                if len({target["doc"] for target in targets}) == 1:
+                    if len({target["page"] for target in targets}) >= 2:
+                        qualifying.append(case["id"])
+            self.assertGreaterEqual(len(qualifying), 1, scenario)
 
     def test_precheck_matches_cases(self):
         self.assertEqual(len(self.precheck), 12)
@@ -134,6 +232,21 @@ class EvaluationTest(unittest.TestCase):
             case["scenario"] for case in self.precheck if not case["answerable"]
         )
         self.assertEqual(no_answer, {"study": 2, "job": 1, "create": 1})
+        for scenario in SCENARIOS:
+            selected = [
+                case for case in self.precheck if case["scenario"] == scenario
+            ]
+            self.assertTrue(
+                any(
+                    any(
+                        target["doc"].lower().endswith((".xlsx", ".csv"))
+                        for target in case["expected_targets"]
+                    )
+                    for case in selected
+                    if case["answerable"]
+                ),
+                scenario,
+            )
         cases_by_id = {case["id"]: case for case in self.cases}
         for case in self.precheck:
             self.assertIn(case["id"], cases_by_id)

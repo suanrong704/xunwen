@@ -20,6 +20,8 @@
 | 013 | 数据库迁移使用 PRAGMA user_version | Accepted | 2026-11-29 |
 | 014 | 匿名分享和 API Token 使用进程内限流 | Accepted | 2026-11-29 |
 | 015 | 查找文本使用确定性 Unicode NFKC 与连字符归一化 | Accepted | 2026-11-29 |
+| 016 | chunk 以页码为硬边界，短块不跨节或跨页合并 | Accepted | 2026-11-30 |
+| 017 | 中文年月日归一化为 ISO 日期 | Accepted | 2026-11-30 |
 
 ## Creating a New ADR
 
