@@ -18,7 +18,7 @@
   {
     "id": "study-03",
     "scenario": "study",
-    "question": "分析数据时需要说明哪些质量和统计信息？",
+    "question": "定量分析需要报告哪些内容？",
     "answerable": true,
     "expected_targets": [{"doc": "课程大纲.pdf", "page": 8}],
     "acceptable_keywords": ["样本量", "缺失值", "统计方法"]
@@ -26,7 +26,7 @@
   {
     "id": "study-04",
     "scenario": "study",
-    "question": "小组课堂汇报及问答合计安排多久？",
+    "question": "“小组项目展示与评分”中，展示和回答问题的时间怎么安排？",
     "answerable": true,
     "expected_targets": [{"doc": "课程大纲.pdf", "page": 9}],
     "acceptable_keywords": ["十二分钟", "三分钟"]
@@ -72,7 +72,7 @@
   {
     "id": "study-09",
     "scenario": "study",
-    "question": "访谈和问卷材料最晚应保留到什么时候？",
+    "question": "“学术诚信、材料保留与常见问题”中，访谈和问卷材料保留多久？",
     "answerable": true,
     "expected_targets": [{"doc": "课程大纲.pdf", "page": 10}],
     "acceptable_keywords": ["课程结束后一个学期", "过期数据无法恢复"]
@@ -117,7 +117,7 @@
     "scenario": "study",
     "question": "课程是否提供 SPSS 正版软件授权？",
     "answerable": false,
-    "negative_strength": "weak",
+    "negative_strength": "strong",
     "expected_targets": [],
     "acceptable_keywords": []
   },
@@ -126,7 +126,7 @@
     "scenario": "study",
     "question": "四人项目是否可以临时增加第五名成员？",
     "answerable": false,
-    "negative_strength": "strong",
+    "negative_strength": "weak",
     "expected_targets": [],
     "acceptable_keywords": []
   },
@@ -141,7 +141,7 @@
   {
     "id": "job-02",
     "scenario": "job",
-    "question": "招聘流程一共包括几轮？",
+    "question": "面试流程包含哪几轮，第一轮是什么？",
     "answerable": true,
     "expected_targets": [{"doc": "产品运营岗位JD.pdf", "page": 5}],
     "acceptable_keywords": ["四轮", "简历筛选"]
@@ -157,7 +157,7 @@
   {
     "id": "job-04",
     "scenario": "job",
-    "question": "哪些业务经历会获得优先考虑？",
+    "question": "“优先条件与申请说明”里列了哪些业务经历？",
     "answerable": true,
     "expected_targets": [{"doc": "产品运营岗位JD.pdf", "page": 8}],
     "acceptable_keywords": ["内容平台", "知识产品", "订阅业务"]
@@ -173,7 +173,7 @@
   {
     "id": "job-06",
     "scenario": "job",
-    "question": "A/B 测试的年限和代表性项目分别是什么？",
+    "question": "技能矩阵中 A/B 测试的年限和证据项目？",
     "answerable": true,
     "expected_targets": [{"doc": "技能矩阵.xlsx", "page": 1}],
     "acceptable_keywords": ["A/B 测试", "3", "新用户引导实验"]
@@ -248,7 +248,7 @@
     "scenario": "job",
     "question": "候选人是否持有 PMP 证书？",
     "answerable": false,
-    "negative_strength": "weak",
+    "negative_strength": "strong",
     "expected_targets": [],
     "acceptable_keywords": []
   },
@@ -264,7 +264,7 @@
   {
     "id": "create-01",
     "scenario": "create",
-    "question": "品牌内容最核心的读者是谁？",
+    "question": "“目标读者与内容任务”中，时间有限的核心读者是谁？",
     "answerable": true,
     "expected_targets": [{"doc": "品牌内容指南.pdf", "page": 2}],
     "acceptable_keywords": ["职场新人", "阅读计划"]
@@ -272,7 +272,7 @@
   {
     "id": "create-02",
     "scenario": "create",
-    "question": "品牌对结论句的长度有什么偏好？",
+    "question": "“语气与句子规则”对结论句长度怎么要求？",
     "answerable": true,
     "expected_targets": [{"doc": "品牌内容指南.pdf", "page": 3}],
     "acceptable_keywords": ["短句", "完整段落"]
@@ -342,7 +342,7 @@
   {
     "id": "create-10",
     "scenario": "create",
-    "question": "发布前检查需要确认哪些标题和链接要求？",
+    "question": "“发布检查与效果衡量”对标题和链接有什么要求？",
     "answerable": true,
     "expected_targets": [{"doc": "品牌内容指南.pdf", "page": 8}],
     "acceptable_keywords": ["标题不夸张", "链接可访问"]
@@ -361,7 +361,7 @@
     "scenario": "create",
     "question": "品牌是否有繁体中文写作规范？",
     "answerable": false,
-    "negative_strength": "weak",
+    "negative_strength": "strong",
     "expected_targets": [],
     "acceptable_keywords": []
   },

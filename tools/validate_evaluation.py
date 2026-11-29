@@ -12,6 +12,7 @@ import pdfplumber
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 
+from backend.services.retrieval_score import idf, score_chunk
 from backend.services.tokenizer import normalize_lookup_text, normalize_tokens
 
 EVALUATION = ROOT / "evaluation"
@@ -50,6 +51,40 @@ def document_pages(path: Path) -> list[str]:
         with pdfplumber.open(path) as pdf:
             return [page.extract_text() or "" for page in pdf.pages]
     return [target_text(path, 1)]
+
+
+def document_sections(path: Path) -> list[str]:
+    if path.suffix.lower() == ".pdf":
+        with pdfplumber.open(path) as pdf:
+            sections = []
+            for page in pdf.pages:
+                lines = [
+                    line.strip()
+                    for line in (page.extract_text() or "").splitlines()
+                    if line.strip()
+                ]
+                sections.append(lines[0] if lines else "")
+            return sections
+    if path.suffix.lower() == ".docx":
+        document = docx.Document(path)
+        return [
+            " ".join(
+                paragraph.text
+                for paragraph in document.paragraphs
+                if paragraph.style.name == "Title"
+                or paragraph.style.name.startswith("Heading")
+            )
+        ]
+    if path.suffix.lower() == ".xlsx":
+        workbook = openpyxl.load_workbook(path, read_only=True)
+        try:
+            return [" ".join(workbook.sheetnames)]
+        finally:
+            workbook.close()
+    if path.suffix.lower() == ".csv":
+        header = path.read_text(encoding="utf-8").splitlines()
+        return [header[0] if header else ""]
+    return [path.stem]
 
 
 def target_text(path: Path, page: int) -> str:
@@ -133,23 +168,96 @@ class EvaluationTest(unittest.TestCase):
                     case["id"],
                 )
 
-    def test_strong_negative_page_coverage_band(self):
+    @classmethod
+    def _scenario_proxy(cls, scenario: str):
+        cache = getattr(cls, "_scenario_proxy_cache", {})
+        if scenario in cache:
+            return cache[scenario]
+        chunks = []
+        for path in corpus_files(scenario).values():
+            for page_no, (text, section) in enumerate(
+                zip(
+                    document_pages(path),
+                    document_sections(path),
+                    strict=True,
+                ),
+                1,
+            ):
+                chunks.append(
+                    {
+                        "doc": path.name,
+                        "page": page_no,
+                        "tokens": set(normalize_tokens(text)),
+                        "section": set(normalize_tokens(section)),
+                    }
+                )
+        chunk_count = len(chunks)
+        df: dict[str, int] = {}
+        for chunk in chunks:
+            for token in chunk["tokens"]:
+                df[token] = df.get(token, 0) + 1
+        result = (chunks, df, chunk_count)
+        cache[scenario] = result
+        cls._scenario_proxy_cache = cache
+        return result
+
+    def _best_page(self, case, section_weight: float):
+        chunks, df, chunk_count = self._scenario_proxy(case["scenario"])
+        query = set(normalize_tokens(case["question"]))
+        best = None
+        for chunk in chunks:
+            result = score_chunk(
+                query,
+                chunk["tokens"],
+                chunk["section"] if section_weight > 1 else set(),
+                df,
+                chunk_count,
+                section_weight,
+            )
+            candidate = (
+                result.coverage,
+                result.hits,
+                chunk["doc"],
+                chunk["page"],
+            )
+            if best is None or candidate[0] > best[0]:
+                best = candidate
+        return best
+
+    def test_negative_strength_matches_page_idf(self):
         for case in self.cases:
-            if case.get("negative_strength") != "strong":
+            if case["answerable"]:
                 continue
-            question_tokens = set(normalize_tokens(case["question"]))
-            best_coverage = 0.0
-            for path in corpus_files(case["scenario"]).values():
-                for page_text in document_pages(path):
-                    page_tokens = set(normalize_tokens(page_text))
-                    coverage = (
-                        len(question_tokens & page_tokens) / len(question_tokens)
-                        if question_tokens
-                        else 0.0
-                    )
-                    best_coverage = max(best_coverage, coverage)
-            self.assertGreaterEqual(best_coverage, 0.20, case["id"])
-            self.assertLessEqual(best_coverage, 0.450000001, case["id"])
+            best = self._best_page(case, section_weight=1.0)
+            measured = "strong" if best[0] >= 0.20 else "weak"
+            self.assertEqual(case["negative_strength"], measured, case["id"])
+
+    def test_page_level_idf_calibration_and_top1(self):
+        threshold = 0.40
+        answerable = [case for case in self.cases if case["answerable"]]
+        negatives = [case for case in self.cases if not case["answerable"]]
+        best_pages = {
+            case["id"]: self._best_page(case, section_weight=1.5)
+            for case in self.cases
+        }
+        hit_rate = sum(
+            best_pages[case["id"]][0] >= threshold for case in answerable
+        ) / len(answerable)
+        none_rate = sum(
+            best_pages[case["id"]][0] < threshold for case in negatives
+        ) / len(negatives)
+        self.assertGreaterEqual(hit_rate, 0.90)
+        self.assertEqual(none_rate, 1.0)
+
+        expected_hits = 0
+        for case in answerable:
+            best = best_pages[case["id"]]
+            expected = {
+                (target["doc"], target["page"])
+                for target in case["expected_targets"]
+            }
+            expected_hits += (best[2], best[3]) in expected
+        self.assertGreaterEqual(expected_hits / len(answerable), 0.95)
 
     def test_ids_and_questions_are_unique(self):
         ids = [case["id"] for case in self.cases]

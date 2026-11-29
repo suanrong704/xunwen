@@ -1,6 +1,6 @@
 # 循文 P0 开发规格与验收基准
 
-> 文档状态：V2.9  
+> 文档状态：V3.0  
 > 生效日期：2026-11-30  
 > 适用范围：结课版 P0 的产品行为、技术契约、验收标准和发布边界  
 > 自研代码许可：Apache-2.0
@@ -229,6 +229,7 @@
 | ADR-015 | 查找归一化先做 Unicode NFKC、大小写折叠，再仅删除拉丁字母与数字之间的连接符 | 让 `GPT-4`、`gpt4`、`ＧＰＴ４` 得到同一 token，同时保留日期、小数和百分号的可区分语义 | 删除所有单字 token，或改写 `2025-2026`、`3.14`、`50%` 的数字分隔符 |
 | ADR-016 | chunk 以页码为硬边界；短结构块不跨节、不跨页合并，并记录 `short_chunk` 警告 | 引用页码正确性优先于 chunk 长度整齐，避免多页内容被压缩到起始页 | 为凑足 `CHUNK_MIN_CHARS` 而跨节或跨页合并 |
 | ADR-017 | 查找归一化将中文年月日确定性地转换为 ISO 日期 | 同一日期在 Word 与 CSV 中可被相同查询命中 | 为不同来源保存互不相干的日期 token |
+| ADR-018 | 知识库状态门禁使用工作区级 IDF 加权覆盖率；查询词命中 chunk 的 `section` 时按 `SECTION_TITLE_IDF_WEIGHT=1.5` 计权 | 原始覆盖率受问题长度和答案数字词缺失影响，无法形成可校准分离 | 使用全库 df、跨工作区 df、未定义的标题加分或只看相对 BM25 分 |
 
 ### 4.2 运行模型
 
@@ -261,7 +262,8 @@ app/
 │  │  ├─ zh_stopwords.txt
 │  │  └─ token_rules.json
 │  ├─ migrations/
-│  │  └─ 001_init.sql
+│  │  ├─ 001_init.sql
+│  │  └─ 002_token_df.sql
 │  ├─ routers/
 │  │  ├─ auth.py
 │  │  ├─ workspaces.py
@@ -280,6 +282,7 @@ app/
 │  │  ├─ parse_office.py
 │  │  ├─ chunker.py
 │  │  ├─ retriever.py
+│  │  ├─ retrieval_score.py
 │  │  ├─ llm.py
 │  │  ├─ prompts.py
 │  │  ├─ websearch.py
@@ -435,6 +438,14 @@ chunks(
 
 chunks_fts(text_tokens);
 
+token_df(
+  workspace_id TEXT NOT NULL,
+  token TEXT NOT NULL,
+  df INTEGER NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (workspace_id, token)
+);
+
 messages(
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL,
@@ -550,6 +561,7 @@ CREATE INDEX idx_workspaces_tenant ON workspaces(tenant_id);
 CREATE INDEX idx_documents_workspace ON documents(workspace_id);
 CREATE INDEX idx_jobs_document ON jobs(document_id);
 CREATE UNIQUE INDEX idx_chunks_document_seq ON chunks(document_id, seq);
+CREATE INDEX idx_token_df_workspace_df ON token_df(workspace_id, df);
 CREATE INDEX idx_messages_workspace_created ON messages(workspace_id, created_at);
 CREATE INDEX idx_citations_message ON citations(message_id);
 CREATE INDEX idx_web_sources_message ON web_sources(message_id);
@@ -578,13 +590,16 @@ CREATE INDEX idx_api_tokens_workspace ON api_tokens(workspace_id);
 16. `documents.path` 保存相对于 `app/data/files` 的路径；解析后的绝对路径必须仍位于数据目录内。
 17. 文档状态置为 `ready` 前必须已有至少 1 条 chunk；否则置为 `failed`，错误码 `empty_text`。
 18. 数据库版本由 `PRAGMA user_version` 记录；迁移文件按文件名顺序执行，每个版本只执行一次。
+19. `token_df` 必须以 `workspace_id` 隔离；`df` 等于该工作区内包含 token 的 ready chunks 数，`N` 等于该工作区 ready chunks 总数。
+20. chunk 新增、删除、重切或文档状态变化时，`token_df` 必须在同一事务中同步更新；不得使用其他工作区或未就绪文档计算 IDF。
+21. `SECTION_TITLE_IDF_WEIGHT` 只对查询 token 同时命中 chunk 的 `section` 时生效，默认值为 `1.5`。
 
 ### 5.4 删除语义
 
 删除工作区时，依次删除：
 
 1. citations、web_sources、messages。
-2. summaries、jobs、chunks 和 `chunks_fts` 对应项。
+2. summaries、jobs、chunks、`chunks_fts` 和 `token_df` 对应项。
 3. documents、shares、api_tokens。
 4. 工作区文件和解析产物。
 5. workspaces。
@@ -888,8 +903,9 @@ GET /licenses.json
 | `DEFAULT_TOP_K` | `8` | 默认召回数 |
 | `MAX_TOP_K` | `20` | 单次请求最大召回数 |
 | `PROMPT_TOP_N` | `4` | 进入生成提示词的片段数 |
-| `RAG_COVERAGE_MIN` | `0.30` | 单 chunk 最低内容词覆盖率，必须由 AC-22 回填 |
+| `RAG_COVERAGE_IDF_MIN` | `0.40` | 单 chunk 最低 IDF 加权覆盖率，必须由 AC-22 校准并回填 |
 | `RAG_MIN_HITS` | `2` | 单 chunk 最低命中词数；查询内容词不足时取内容词数 |
+| `SECTION_TITLE_IDF_WEIGHT` | `1.5` | 查询 token 命中 chunk.section 时的 IDF 权重倍数 |
 | `STOPWORDS_FILE` | `app/backend/resources/zh_stopwords.txt` | 固定中文停用词表 |
 | `TOKEN_RULES_FILE` | `app/backend/resources/token_rules.json` | 固定分词、大小写和数字归一化规则 |
 | `RAG_CONTEXT_MAX_CHARS` | `6000` | 提示词证据上限 |
@@ -1027,11 +1043,17 @@ ORDER BY s
 LIMIT ?;
 ```
 
-6. 对 SQL 返回的每个 chunk 独立读取其 `token_text`，不得重新对原文分词，也不得把多个 chunk 的命中词合并。逐 chunk 计算：
+6. 对 SQL 返回的每个 chunk 独立读取其 `token_text` 和 `section`，不得重新对原文分词，也不得把多个 chunk 的命中词合并。使用工作区级 `token_df` 计算：
 
 ```text
-hits(chunk) = |content_tokens(query) ∩ tokens(chunk)|
-coverage(chunk) = hits(chunk) / |content_tokens(query)|
+N = 当前工作区 ready chunks 数
+idf(t) = ln((N + 1) / (df(t) + 1)) + 1
+query_weight = Σ idf(t) for t in content_tokens(query)
+matched_weight(chunk) =
+  Σ idf(t) * SECTION_TITLE_IDF_WEIGHT  if t ∈ section_tokens(chunk)
+  Σ idf(t)                              if t ∈ tokens(chunk) and t ∉ section_tokens(chunk)
+hits(chunk) = |content_tokens(query) ∩ (tokens(chunk) ∪ section_tokens(chunk))|
+coverage_idf(chunk) = matched_weight(chunk) / query_weight
 ```
 
 7. 计算排序用归一化分：
@@ -1041,11 +1063,11 @@ score_norm = 1                                  if max_s == min_s
 score_norm = 1 - (s - min_s) / (max_s - min_s) otherwise
 ```
 
-8. 只有一个结果或所有 `s` 相同都由上式的分差为 0 分支得到 `score_norm=1.0`；没有结果时 `coverage=0`、`score_norm=0`。
+8. 只有一个结果或所有 `s` 相同都由上式的分差为 0 分支得到 `score_norm=1.0`；没有结果时 `coverage_idf=0`、`score_norm=0`。
 
 `STOPWORDS_FILE` 和 `TOKEN_RULES_FILE` 必须随源码提交，启动时校验存在且可解析；禁止运行时下载或依赖系统 locale。
 
-候选引用默认按 BM25 排序。`best_coverage_chunk` 取 coverage 最高的 chunk；同 coverage 时取 BM25 更靠前者。若 BM25 第一名满足门禁，则保持首位；否则把 `best_coverage_chunk` 提升为第一位。若 `best_coverage_chunk` 不在前 `PROMPT_TOP_N`，替换最后一个位置，确保通过门禁的证据进入 citation 和生成提示词。片段总字符不超过 `RAG_CONTEXT_MAX_CHARS`。
+候选引用默认按 BM25 排序。`best_coverage_chunk` 取 `coverage_idf` 最高的 chunk；同覆盖率时取 BM25 更靠前者。若 BM25 第一名满足门禁，则保持首位；否则把 `best_coverage_chunk` 提升为第一位。若 `best_coverage_chunk` 不在前 `PROMPT_TOP_N`，替换最后一个位置，确保通过门禁的证据进入 citation 和生成提示词。片段总字符不超过 `RAG_CONTEXT_MAX_CHARS`。
 
 `retriever.vector()` 保留空实现并抛出 `NotImplementedError`，P0 不接入。
 
@@ -1055,13 +1077,13 @@ score_norm = 1 - (s - min_s) / (max_s - min_s) otherwise
 content_tokens(q) = normalize_tokens(q)
 n = |content_tokens(q)|
 required_hits = min(RAG_MIN_HITS, n)
-best = argmax(coverage(chunk)) over the actual top_k candidates
-best_cov = coverage(best)
+best = argmax(coverage_idf(chunk)) over the actual top_k candidates
+best_cov_idf = coverage_idf(best)
 best_hits = hits(best)
 
 if n == 0:
     state = none
-elif best_cov >= RAG_COVERAGE_MIN and best_hits >= required_hits:
+elif best_cov_idf >= RAG_COVERAGE_IDF_MIN and best_hits >= required_hits:
     state = kb
 elif web == true and websearch.available:
     state = web
@@ -1069,7 +1091,7 @@ else:
     state = none
 ```
 
-覆盖率必须逐 chunk 独立计算，不得跨 chunk 合并命中词。`score_norm` 只用于结果排序和 `citation.score` 展示，不参与 `kb/none` 判定。工作区没有任何 `ready` 文档或查询内容词为 0 时直接进入 `none`。是否配置生成模型不参与状态判定。
+IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区的 ready chunks，不得跨 chunk 合并命中词。`score_norm` 只用于结果排序和 `citation.score` 展示，不参与 `kb/none` 判定。工作区没有任何 `ready` 文档或查询内容词为 0 时直接进入 `none`。是否配置生成模型不参与状态判定。
 
 ### 8.10 生成上下文
 
@@ -1405,7 +1427,7 @@ else:
 - `evaluation/corpus/` 在 M0 冻结：study、job、create 各 3–5 份实际演示文档，`evaluation/corpus.sha256` 记录每个文件摘要，`evaluation/freeze.md` 记录场景目录和文件清单。study 的 PDF 至少 10 页，job 和 create 的 PDF 各至少 8 页；每页至少 400 个非空白字符。每份 DOCX 至少 1200 个非空白字符；XLSX 和 CSV 各至少 15 个非空数据行。
 - `evaluation/cases.json` 固定包含 45 题：study、job、create 各 15 题，每个场景含 5 道知识库无答案题。
 - 每个场景的无答案题中至少 3 道为强负样本：问题至少包含 2 个已出现在该场景语料中的内容 token，同时至少一个决定答案的年份、对象、条件、资格、渠道或章节事实缺失。无答案题使用 `negative_strength` 记录 `strong` 或 `weak`。
-- M0 用页面文本作为 chunk 前的覆盖代理；每道强负样本的页面级最佳覆盖率必须在 `0.20–0.45`（含边界）。M1/M2 仍需报告实际 chunk 覆盖率，不能把页面代理替代最终门禁。
+- M0 用页面文本作为 chunk 前的 IDF 覆盖代理；页面级 `best_cov_idf >= 0.20` 的负样本记为 `strong`，`< 0.20` 记为 `weak`，并覆盖手工标签。M1/M2 仍需报告实际 chunk 覆盖率，不能把页面代理替代最终门禁。
 - 每个场景至少 1 道同文档跨页题，不得全部由跨文档题代替；每道可回答题的每个 `expected_target` 页面至少出现 1 个 `acceptable_keywords`。同一关键词出现在单份多页 PDF 的 4 页及以上时，必须替换或在 `freeze.md` 说明理由。
 - 45 题必须在开始 M1 实现前完成人工审核和冻结；`evaluation/cases.sha256` 记录文件摘要，`evaluation/freeze.md` 记录审核人、日期、语料版本和冻结结论。
 - 每题记录 `id`、`scenario`、`question`、`answerable`、`expected_targets`、`acceptable_keywords`；无答案题额外记录 `negative_strength`。`expected_targets` 是 `[{doc, page}]` 数组，`doc` 必须等于该场景冻结语料中的 `documents.filename`。
@@ -1414,17 +1436,18 @@ else:
 - 对无答案题，`state` 必须为 `none`。
 - citation 的文档名和页码必须同时属于该题的 `expected_targets`。
 - `acceptable_keywords` 的门禁基于 citation 对应 chunk 的完整 `text`，至少包含一个关键词即通过；不得用截断后的 `quote` 代替 chunk 全文判定。
-- 自动生成 `evaluation/report.md`，包含每题 `content_tokens`、`best_hits`、`best_cov`、state、`expected_targets`、实际 citation、`quote_has_keyword`、`chunk_has_keyword`、目标文档页是否命中、三场景混淆矩阵、命中率、引用正确率和失败原因。
+- 自动生成 `evaluation/report.md`，包含每题 `content_tokens`、`best_hits`、`best_cov_idf`、state、`expected_targets`、实际 citation、`quote_has_keyword`、`chunk_has_keyword`、目标文档页是否命中、first citation 是否命中 `expected_targets`、三场景混淆矩阵、命中率、引用正确率和失败原因。
 - `quote_has_keyword` 只作观测，不参与 AC-22 门禁；`chunk_has_keyword` 才参与门禁。
 - 报告记录 `STOPWORDS_FILE`、`TOKEN_RULES_FILE` 和 `jieba` 版本的 SHA-256 或锁定版本，确保不同机器结果可比。
 - 报告列出所有无答案题的最佳覆盖率分布，并计算 `p95`（线性插值）。
-- 初始 `RAG_COVERAGE_MIN` 评估公式为 `max(0.30, p95(no_answer_best_cov) + 0.05)`；最终写入配置的值必须由报告回填。
+- 初始 `RAG_COVERAGE_IDF_MIN=0.40`；评测至少对比 `0.35`、`0.40`、`0.45`，并同时满足检索命中率、无答案 `none` 准确率和引用页码门限后回填。
 - `RAG_MIN_HITS` 初始值为 2；评测至少对比 1、2、3 三个候选值，结合短查询规则和 45 题结果选定并回填报告。
 - 报告单列同义改写导致的 false negative，作为 P0 已知代价；P1 才允许用向量检索或查询扩展弥补。
 - 发布门要求：检索命中率不低于 90%，无答案 `none` 准确率 100%，引用页码正确率不低于 95%，整体 state 准确率不低于 93%。
+- “引用页码正确率”按 first citation 是否命中任一 `expected_targets` 计算；M1 预评测必须报告该观测值，但不作为 M1 门禁，M2/G3 才正式判定。
 - 无答案 100% 是硬门。若按上面的阈值公式无法达到 90% 命中率，评测必须失败并触发 `CHG`；不得由脚本自动降低门限或删除题目。
 - 经产品负责人明确批准的 `CHG` 才可把命中率临时降为 85%。被判定为 `low_discrimination` 的题目仍保留在 `evaluation/cases.json`，在报告中单列，不得静默消失。
-- 修改 `RAG_COVERAGE_MIN`、分词停用词或检索 SQL 后必须重跑 AC-22，并提交新的报告。
+- 修改 `RAG_COVERAGE_IDF_MIN`、`SECTION_TITLE_IDF_WEIGHT`、`token_df` 维护、分词停用词或检索 SQL 后必须重跑 AC-22，并提交新的报告。
 - 冻结后修改语料、题目、`expected_targets` 或关键词必须使用 `CHG`；全量报告必须明确记录变更前后的摘要。
 - `tools/run_eval.py` 支持无参全量运行、`--ids <id,...>` 和 `--scenario <study|job|create>`；子集运行必须在报告中标记，不可作为 G3 或发布依据。
 

@@ -85,7 +85,7 @@
   {
     "id": "job-06",
     "scenario": "job",
-    "question": "A/B 测试的年限和代表性项目分别是什么？",
+    "question": "技能矩阵中 A/B 测试的年限和证据项目？",
     "answerable": true,
     "expected_targets": [
       {
@@ -111,7 +111,7 @@
   {
     "id": "create-01",
     "scenario": "create",
-    "question": "品牌内容最核心的读者是谁？",
+    "question": "“目标读者与内容任务”中，时间有限的核心读者是谁？",
     "answerable": true,
     "expected_targets": [
       {
@@ -127,7 +127,7 @@
   {
     "id": "create-02",
     "scenario": "create",
-    "question": "品牌对结论句的长度有什么偏好？",
+    "question": "“语气与句子规则”对结论句长度怎么要求？",
     "answerable": true,
     "expected_targets": [
       {

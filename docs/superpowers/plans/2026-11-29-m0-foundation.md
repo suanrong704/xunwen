@@ -307,6 +307,7 @@ git commit -m "chore: establish Python 3.13 dependency baseline"
 - Create: `app/backend/config.py`
 - Create: `app/backend/db.py`
 - Create: `app/backend/migrations/001_init.sql`
+- Create: `app/backend/migrations/002_token_df.sql`
 - Create: `tests/test_config.py`
 - Create: `tests/test_db.py`
 
@@ -358,10 +359,10 @@ class DatabaseTest(unittest.TestCase):
     def test_migration_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             db_path = Path(tmp) / "test.db"
-            self.assertEqual(migrate(db_path), 1)
-            self.assertEqual(migrate(db_path), 1)
+            self.assertEqual(migrate(db_path), 2)
+            self.assertEqual(migrate(db_path), 2)
             with connect(db_path) as conn:
-                self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 1)
+                self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 2)
                 tables = {
                     row[0]
                     for row in conn.execute(
@@ -370,6 +371,7 @@ class DatabaseTest(unittest.TestCase):
                 }
                 self.assertIn("chunks", tables)
                 self.assertIn("chunks_fts", tables)
+                self.assertIn("token_df", tables)
 
 
 if __name__ == "__main__":
@@ -413,8 +415,9 @@ TABLE_CHUNK_MAX_CHARS = 2_000
 DEFAULT_TOP_K = 8
 MAX_TOP_K = 20
 PROMPT_TOP_N = 4
-RAG_COVERAGE_MIN = 0.30
+RAG_COVERAGE_IDF_MIN = 0.40
 RAG_MIN_HITS = 2
+SECTION_TITLE_IDF_WEIGHT = 1.5
 STOPWORDS_FILE = PROJECT_ROOT / "app/backend/resources/zh_stopwords.txt"
 TOKEN_RULES_FILE = PROJECT_ROOT / "app/backend/resources/token_rules.json"
 RAG_CONTEXT_MAX_CHARS = 6_000
@@ -539,6 +542,18 @@ PRAGMA foreign_keys=ON;
 
 不得创建定时触发器、业务种子数据或 M1 所需的服务逻辑。
 
+`002_token_df.sql` 新增 workspace 级 token 文档频率表：
+
+```sql
+CREATE TABLE token_df (
+  workspace_id TEXT NOT NULL,
+  token TEXT NOT NULL,
+  df INTEGER NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (workspace_id, token)
+);
+```
+
 - [ ] **Step 6: 运行测试**
 
 ```powershell
@@ -551,7 +566,7 @@ Expected: 2 tests PASS；compileall 退出码为 0。
 - [ ] **Step 7: 提交**
 
 ```powershell
-git add app\backend\config.py app\backend\db.py app\backend\migrations\001_init.sql tests\test_config.py tests\test_db.py
+git add app\backend\config.py app\backend\db.py app\backend\migrations\001_init.sql app\backend\migrations\002_token_df.sql tests\test_config.py tests\test_db.py
 git commit -m "feat(M0): add configuration and migration baseline"
 ```
 
@@ -937,6 +952,7 @@ git commit -m "test(AC-22): add fixed public demonstration corpus"
 - 无答案题两个数组均为空。
 - 无答案题记录 `negative_strength`，每场景至少 3 道 `strong`。
 - 每个场景至少有 1 道同文档跨页题。
+- M0 页面级 IDF 代理达到答案命中率 ≥90%、无答案 none 100%、first top-1 页码 ≥95%。
 - `precheck.json` 正好 12 题，每场景 4 题。
 - precheck 的无答案分布为 study 2、job 1、create 1。
 - precheck 每个场景至少有 1 道 XLSX 或 CSV 表格题。
@@ -1034,6 +1050,7 @@ $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath evaluation\cases.json).Hash
 ```
 
 `freeze.md` 写明审核人、审核日期、语料文件清单、45 题数量、12 题摘要、无答案分布、关键词 M1 复核事项和已知瑕疵。
+同时记录每道无答案题的页面级 `best_cov_idf` 与实际回填的 `negative_strength`。
 
 - [ ] **Step 8: 提交**
 
@@ -1161,7 +1178,7 @@ Expected: 第一条工作树干净；第二条无输出；`git fsck` 无错误�
 - 公开仓库 URL 和可访问状态。
 - Python、SQLite、FTS5、pdfplumber 和 pypdfium2 版本。
 - `requirements.lock.txt` 摘要。
-- `PRAGMA user_version=1` 证据。
+- `PRAGMA user_version=2` 与 `token_df` 存在性证据。
 - `GPT-4/gpt4/ＧＰＴ４` 测试结果。
 - 9 份语料清单和每份摘要。
 - 45 题与 12 题预评测数量、分布和摘要。

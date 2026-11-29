@@ -214,7 +214,7 @@ test(AC-09): cover SSE citation ordering
 - 建立 `web/vendor/manifest.json`，以固定版本 vendored Pico CSS。
 - 建立 `tests/` 和固定 fixture 清单；fixture 与 `evaluation/corpus/` 分开管理。
 - 建立 `backend/resources/zh_stopwords.txt` 和 `token_rules.json`，并为 `GPT-4/gpt4/ＧＰＴ４` 等归一化形式写测试。
-- 建立 `backend/migrations/001_init.sql` 和 `PRAGMA user_version` 迁移入口。
+- 建立 `backend/migrations/001_init.sql`、`002_token_df.sql` 和 `PRAGMA user_version` 迁移入口。
 - 建立 `evaluation/corpus/`：study、job、create 各 3–5 份实际演示文档，生成 `evaluation/corpus.sha256` 并在 `freeze.md` 记录清单。
 - 语料 PDF 页密度满足 AC-22：study 至少 10 页，job、create 各至少 8 页，每页至少 400 个非空白字符；DOCX 至少 1200 字，XLSX/CSV 至少 15 个数据行。
 - 基于冻结语料建立完整 `evaluation/cases.json`：45 题，每题记录一个或多个 `expected_targets: [{doc, page}]` 和可接受关键词，其中每个场景 5 道无答案题。
@@ -238,10 +238,10 @@ test(AC-09): cover SSE citation ordering
 - 应用能启动空首页和健康检查。
 - FR-01、FR-02、FR-03 的 PDF 子集。
 - 数据库迁移、JWT、工作区、上传、job、解析 worker、文档列表。
-- 最小后端检索闭环：chunker、chunks 表、FTS5 索引、`search()` 和逐 chunk coverage；不实现 citation 事件契约、SSE 或右侧原文面板。
+- 最小后端检索闭环：chunker、chunks 表、FTS5 索引、`token_df`、`search()` 和逐 chunk IDF coverage；不实现 citation 事件契约、SSE 或右侧原文面板。
 - 建立 `tools/run_eval.py`，支持 `--ids` 和 `--scenario` 子集运行；M1 用冻结的 12 个 ID 执行预评测。
 - 按 `evaluation/precheck.json` 的 12 题运行预评测，其中 4 题为无答案题；使用 2–3 份实际演示材料。
-- 输出 `evaluation/precheck.md`，记录每题命中的 `(doc, page)`、`best_cov`、`best_hits`、有答案题最低覆盖率、无答案题最高覆盖率及两者的差值。
+- 输出 `evaluation/precheck.md`，记录每题命中的 `(doc, page)`、`best_cov_idf`、`best_hits`、first citation 是否命中 `expected_targets`、有答案题最低覆盖率、无答案题最高覆盖率及两者的差值。
 
 出口门禁：
 
@@ -463,7 +463,7 @@ fixture 使用虚构内容，可公开提交。
 
 `evaluation/corpus/`、`evaluation/cases.json` 和 `evaluation/precheck.json` 是同一套冻结输入。45 道题按 study、job、create 各 15 道，每个场景 5 道无答案题。每题的一个或多个 `(doc, page)` 必须来自对应场景冻结语料；关键词和 state 必须人工审核后冻结。修改语料、题目、目标或关键词都要记录原因并重跑 AC-22。
 
-M1 的 12 题预评测必须从这份冻结集抽取，不另写临时题。预评测只用于判断覆盖率分布是否可分，不用小样本直接确定最终阈值。M2 再跑完整 45 题并按 AC-22 回填 `RAG_COVERAGE_MIN` 和 `RAG_MIN_HITS`。
+M1 的 12 题预评测必须从这份冻结集抽取，不另写临时题。预评测用于判断 IDF 覆盖率分布是否可分，并报告 first citation 页码命中情况。M2 再跑完整 45 题并按 AC-22 回填 `RAG_COVERAGE_IDF_MIN` 和 `RAG_MIN_HITS`。
 
 评测脚本行为：
 
@@ -489,7 +489,7 @@ app\.venv\Scripts\python.exe tools\run_eval.py --ids q001,q004,q009
 - 用 sleep 猜测任务完成。
 - 只看 HTTP 200，不检查响应内容。
 - 通过放宽阈值掩盖坏召回。
-- 只改 `RAG_COVERAGE_MIN` 或 `RAG_MIN_HITS` 而不重跑 AC-22。
+- 只改 `RAG_COVERAGE_IDF_MIN`、`SECTION_TITLE_IDF_WEIGHT`、`token_df` 维护或 `RAG_MIN_HITS` 而不重跑 AC-22。
 - 把相对 BM25 `norm` 当作 `kb/none` 门禁，或跨 chunk 合并查询命中词。
 - 由测试脚本自动降低命中率门限或移除 `low_discrimination` 题目；此类变化必须走显式 `CHG`。
 
