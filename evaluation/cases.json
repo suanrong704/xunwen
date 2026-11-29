@@ -1,0 +1,380 @@
+[
+  {
+    "id": "study-01",
+    "scenario": "study",
+    "question": "这门课对实验报告规定的评分占比是多少？",
+    "answerable": true,
+    "expected_targets": [{"doc": "课程大纲.pdf", "page": 3}],
+    "acceptable_keywords": ["实验报告", "30%"]
+  },
+  {
+    "id": "study-02",
+    "scenario": "study",
+    "question": "课程要求正文标注作者和年份，采用哪种引文格式？",
+    "answerable": true,
+    "expected_targets": [{"doc": "课程大纲.pdf", "page": 6}],
+    "acceptable_keywords": ["APA 7", "作者", "年份"]
+  },
+  {
+    "id": "study-03",
+    "scenario": "study",
+    "question": "数据分析作业至少需要说明哪些质量信息？",
+    "answerable": true,
+    "expected_targets": [{"doc": "课程大纲.pdf", "page": 8}],
+    "acceptable_keywords": ["样本量", "缺失值", "统计方法"]
+  },
+  {
+    "id": "study-04",
+    "scenario": "study",
+    "question": "小组课堂汇报与问答合计可以使用多长时间？",
+    "answerable": true,
+    "expected_targets": [{"doc": "课程大纲.pdf", "page": 9}],
+    "acceptable_keywords": ["十二分钟", "三分钟"]
+  },
+  {
+    "id": "study-05",
+    "scenario": "study",
+    "question": "第三周课前需要阅读哪份案例材料？",
+    "answerable": true,
+    "expected_targets": [{"doc": "课程大纲.pdf", "page": 4}],
+    "acceptable_keywords": ["第 3 周", "案例 A"]
+  },
+  {
+    "id": "study-06",
+    "scenario": "study",
+    "question": "项目评分中，材料可追溯对应哪一个等级描述？",
+    "answerable": true,
+    "expected_targets": [{"doc": "课程大纲.pdf", "page": 10}],
+    "acceptable_keywords": ["证据", "来源完整可追溯"]
+  },
+  {
+    "id": "study-07",
+    "scenario": "study",
+    "question": "课程大纲与成绩表对小组项目权重的记录是否一致？",
+    "answerable": true,
+    "expected_targets": [
+      {"doc": "课程大纲.pdf", "page": 3},
+      {"doc": "成绩构成.xlsx", "page": 1}
+    ],
+    "acceptable_keywords": ["小组项目", "30%"]
+  },
+  {
+    "id": "study-08",
+    "scenario": "study",
+    "question": "讲义给出的深度访谈典型样本量，与成绩表中的小组人数分别是多少？",
+    "answerable": true,
+    "expected_targets": [
+      {"doc": "研究方法讲义.docx", "page": 1},
+      {"doc": "成绩构成.xlsx", "page": 1}
+    ],
+    "acceptable_keywords": ["12 名参与者", "四人一组"]
+  },
+  {
+    "id": "study-09",
+    "scenario": "study",
+    "question": "课程材料中涉及个人信息的访谈资料应保留到什么时候？",
+    "answerable": true,
+    "expected_targets": [{"doc": "课程大纲.pdf", "page": 12}],
+    "acceptable_keywords": ["课程结束后一个学期", "个人信息"]
+  },
+  {
+    "id": "study-10",
+    "scenario": "study",
+    "question": "这门课使用什么课程代码，授课周期是多少周？",
+    "answerable": true,
+    "expected_targets": [{"doc": "课程大纲.pdf", "page": 1}],
+    "acceptable_keywords": ["RES-204", "十六周"]
+  },
+  {
+    "id": "study-11",
+    "scenario": "study",
+    "question": "课程是否提供 SPSS 正版软件授权？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "study-12",
+    "scenario": "study",
+    "question": "第三周是否安排研究生培养方案的专题研讨？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "study-13",
+    "scenario": "study",
+    "question": "2025 年秋季课程的总成绩权重是否有调整？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "study-14",
+    "scenario": "study",
+    "question": "小组项目是否允许跨校成员加入？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "study-15",
+    "scenario": "study",
+    "question": "课程是否要求使用 Zotero 管理全部参考文献？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "job-01",
+    "scenario": "job",
+    "question": "岗位要求至少几年产品运营经验？",
+    "answerable": true,
+    "expected_targets": [{"doc": "产品运营岗位JD.pdf", "page": 2}],
+    "acceptable_keywords": ["三年以上", "产品运营经验"]
+  },
+  {
+    "id": "job-02",
+    "scenario": "job",
+    "question": "招聘流程一共包括几轮？",
+    "answerable": true,
+    "expected_targets": [{"doc": "产品运营岗位JD.pdf", "page": 3}],
+    "acceptable_keywords": ["四轮", "简历筛选"]
+  },
+  {
+    "id": "job-03",
+    "scenario": "job",
+    "question": "岗位代码和工作地点分别是什么？",
+    "answerable": true,
+    "expected_targets": [{"doc": "产品运营岗位JD.pdf", "page": 1}],
+    "acceptable_keywords": ["OPS-031", "上海"]
+  },
+  {
+    "id": "job-04",
+    "scenario": "job",
+    "question": "哪些业务经历会获得优先考虑？",
+    "answerable": true,
+    "expected_targets": [{"doc": "产品运营岗位JD.pdf", "page": 3}],
+    "acceptable_keywords": ["内容平台", "知识产品", "订阅业务"]
+  },
+  {
+    "id": "job-05",
+    "scenario": "job",
+    "question": "任职要求对工具使用提出了哪些标准？",
+    "answerable": true,
+    "expected_targets": [{"doc": "产品运营岗位JD.pdf", "page": 2}],
+    "acceptable_keywords": ["SQL", "可视化看板"]
+  },
+  {
+    "id": "job-06",
+    "scenario": "job",
+    "question": "候选人的 A/B 测试共有几年经验？",
+    "answerable": true,
+    "expected_targets": [{"doc": "技能矩阵.xlsx", "page": 1}],
+    "acceptable_keywords": ["A/B 测试", "3"]
+  },
+  {
+    "id": "job-07",
+    "scenario": "job",
+    "question": "JD 要求三年以上经验，候选人简历显示多少年，是否满足？",
+    "answerable": true,
+    "expected_targets": [
+      {"doc": "产品运营岗位JD.pdf", "page": 2},
+      {"doc": "候选人简历.docx", "page": 1}
+    ],
+    "acceptable_keywords": ["三年以上", "四年"]
+  },
+  {
+    "id": "job-08",
+    "scenario": "job",
+    "question": "JD 要求 SQL，技能矩阵对 SQL 熟练度给出了什么等级？",
+    "answerable": true,
+    "expected_targets": [
+      {"doc": "产品运营岗位JD.pdf", "page": 2},
+      {"doc": "技能矩阵.xlsx", "page": 1}
+    ],
+    "acceptable_keywords": ["SQL", "高"]
+  },
+  {
+    "id": "job-09",
+    "scenario": "job",
+    "question": "这个岗位的核心目标是什么？",
+    "answerable": true,
+    "expected_targets": [{"doc": "产品运营岗位JD.pdf", "page": 1}],
+    "acceptable_keywords": ["增长实验", "试用转付费效率"]
+  },
+  {
+    "id": "job-10",
+    "scenario": "job",
+    "question": "招聘方最重视候选人的哪类证明？",
+    "answerable": true,
+    "expected_targets": [{"doc": "产品运营岗位JD.pdf", "page": 3}],
+    "acceptable_keywords": ["可验证的案例", "失败实验的复盘能力"]
+  },
+  {
+    "id": "job-11",
+    "scenario": "job",
+    "question": "该岗位是否要求硕士学位？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "job-12",
+    "scenario": "job",
+    "question": "公司是否提供每周两天远程办公？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "job-13",
+    "scenario": "job",
+    "question": "这个岗位的年薪区间是多少？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "job-14",
+    "scenario": "job",
+    "question": "候选人是否持有 PMP 证书？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "job-15",
+    "scenario": "job",
+    "question": "面试是否包含英文笔试和口语测试？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "create-01",
+    "scenario": "create",
+    "question": "品牌内容最核心的读者是谁？",
+    "answerable": true,
+    "expected_targets": [{"doc": "品牌内容指南.pdf", "page": 2}],
+    "acceptable_keywords": ["职场新人", "阅读计划"]
+  },
+  {
+    "id": "create-02",
+    "scenario": "create",
+    "question": "品牌对结论句的长度有什么偏好？",
+    "answerable": true,
+    "expected_targets": [{"doc": "品牌内容指南.pdf", "page": 3}],
+    "acceptable_keywords": ["短句", "完整段落"]
+  },
+  {
+    "id": "create-03",
+    "scenario": "create",
+    "question": "夏日阅读计划希望读者每周建立几次、每次多长时间的阅读习惯？",
+    "answerable": true,
+    "expected_targets": [{"doc": "内容策划案.docx", "page": 1}],
+    "acceptable_keywords": ["每周三次", "二十分钟"]
+  },
+  {
+    "id": "create-04",
+    "scenario": "create",
+    "question": "引用研究结论时必须提供什么？",
+    "answerable": true,
+    "expected_targets": [{"doc": "品牌内容指南.pdf", "page": 3}],
+    "acceptable_keywords": ["来源", "事实、经验和推测"]
+  },
+  {
+    "id": "create-05",
+    "scenario": "create",
+    "question": "指南不推荐使用“专家都说”的主要原因是什么？",
+    "answerable": true,
+    "expected_targets": [{"doc": "品牌内容指南.pdf", "page": 4}],
+    "acceptable_keywords": ["模糊权威", "姓名和数据来源"]
+  },
+  {
+    "id": "create-06",
+    "scenario": "create",
+    "question": "公众号文章的推荐长度是多少？",
+    "answerable": true,
+    "expected_targets": [{"doc": "品牌内容指南.pdf", "page": 5}],
+    "acceptable_keywords": ["公众号", "1200-1800 字"]
+  },
+  {
+    "id": "create-07",
+    "scenario": "create",
+    "question": "夏日阅读计划的主要渠道，在品牌指南中分别建议多长篇幅？",
+    "answerable": true,
+    "expected_targets": [
+      {"doc": "品牌内容指南.pdf", "page": 5},
+      {"doc": "内容策划案.docx", "page": 1}
+    ],
+    "acceptable_keywords": ["公众号", "知识库", "1200-1800 字", "600-1000 字"]
+  },
+  {
+    "id": "create-08",
+    "scenario": "create",
+    "question": "选题清单中“二十分钟阅读法”的截止日期，与策划案的活动开始日是否一致？",
+    "answerable": true,
+    "expected_targets": [
+      {"doc": "选题清单.csv", "page": 1},
+      {"doc": "内容策划案.docx", "page": 1}
+    ],
+    "acceptable_keywords": ["二十分钟", "2026-06-01"]
+  },
+  {
+    "id": "create-09",
+    "scenario": "create",
+    "question": "品牌希望读者建立什么习惯，方法应具备什么特征？",
+    "answerable": true,
+    "expected_targets": [{"doc": "品牌内容指南.pdf", "page": 1}],
+    "acceptable_keywords": ["长期阅读习惯", "可执行的方法"]
+  },
+  {
+    "id": "create-10",
+    "scenario": "create",
+    "question": "发布前检查需要确认哪些标题和链接要求？",
+    "answerable": true,
+    "expected_targets": [{"doc": "品牌内容指南.pdf", "page": 6}],
+    "acceptable_keywords": ["标题不夸张", "链接可访问"]
+  },
+  {
+    "id": "create-11",
+    "scenario": "create",
+    "question": "品牌是否计划投放地铁广告？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "create-12",
+    "scenario": "create",
+    "question": "品牌是否有繁体中文写作规范？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "create-13",
+    "scenario": "create",
+    "question": "短视频是否要求真人出镜？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "create-14",
+    "scenario": "create",
+    "question": "2025 年夏日阅读计划的下载量目标是多少？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "create-15",
+    "scenario": "create",
+    "question": "公众号是否每周固定发布两次？",
+    "answerable": false,
+    "expected_targets": [],
+    "acceptable_keywords": []
+  }
+]
