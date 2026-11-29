@@ -226,3 +226,4 @@ __marimo__/
 app/data/
 *.db-wal
 *.db-shm
+tmp/

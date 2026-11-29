@@ -1,0 +1,74 @@
+{
+  "files": [
+    {
+      "name": "page7.pdf",
+      "kind": "pdf",
+      "page_count": 8,
+      "text_layer": true,
+      "purpose": "AC-05 physical page targeting"
+    },
+    {
+      "name": "scanned.pdf",
+      "kind": "pdf",
+      "page_count": 2,
+      "text_layer": false,
+      "purpose": "AC-06 multi-page scanned boundary"
+    },
+    {
+      "name": "scanned-single.pdf",
+      "kind": "pdf",
+      "page_count": 1,
+      "text_layer": false,
+      "purpose": "AC-06 single-page scanned boundary"
+    },
+    {
+      "name": "table.pdf",
+      "kind": "pdf",
+      "page_count": 2,
+      "text_layer": true,
+      "purpose": "stable and merged table extraction"
+    },
+    {
+      "name": "policy.docx",
+      "kind": "docx",
+      "page_count": 1,
+      "text_layer": true,
+      "purpose": "heading hierarchy and table parsing"
+    },
+    {
+      "name": "jobs.xlsx",
+      "kind": "xlsx",
+      "page_count": 1,
+      "text_layer": true,
+      "purpose": "multi-sheet table and blank-cell parsing"
+    },
+    {
+      "name": "notes.csv",
+      "kind": "csv",
+      "page_count": 1,
+      "text_layer": true,
+      "purpose": "UTF-8 CSV table parsing"
+    },
+    {
+      "name": "deck.pptx",
+      "kind": "pptx",
+      "page_count": 3,
+      "text_layer": true,
+      "purpose": "slide-to-page parsing"
+    },
+    {
+      "name": "plain.txt",
+      "kind": "txt",
+      "page_count": 1,
+      "text_layer": true,
+      "purpose": "preserve plain-text newlines"
+    },
+    {
+      "name": "notes.md",
+      "kind": "md",
+      "page_count": 1,
+      "text_layer": true,
+      "purpose": "ATX heading and Markdown table parsing"
+    }
+  ]
+}
