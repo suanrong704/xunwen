@@ -26,7 +26,7 @@
   {
     "id": "study-04",
     "scenario": "study",
-    "question": "“小组项目展示与评分”中，展示和回答问题的时间怎么安排？",
+    "question": "“小组项目展示”环节中，展示时长和回答问题的时间分别怎么安排？",
     "answerable": true,
     "expected_targets": [{"doc": "课程大纲.pdf", "page": 9}],
     "acceptable_keywords": ["十二分钟", "三分钟"]
@@ -173,7 +173,7 @@
   {
     "id": "job-06",
     "scenario": "job",
-    "question": "技能矩阵中 A/B 测试的年限和证据项目？",
+    "question": "“技能矩阵”和“项目证据”两张表中，A/B 测试对应哪个项目？",
     "answerable": true,
     "expected_targets": [{"doc": "技能矩阵.xlsx", "page": 1}],
     "acceptable_keywords": ["A/B 测试", "3", "新用户引导实验"]
@@ -203,7 +203,7 @@
   {
     "id": "job-09",
     "scenario": "job",
-    "question": "这个岗位的核心目标是什么？",
+    "question": "岗位代码 OPS-031 的“岗位目标”中，“核心目标”要求提升什么结果？",
     "answerable": true,
     "expected_targets": [{"doc": "产品运营岗位JD.pdf", "page": 1}],
     "acceptable_keywords": ["增长实验", "试用转付费效率"]

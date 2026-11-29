@@ -44,3 +44,18 @@ def score_chunk(
         )
     coverage = matched_weight / total_weight if total_weight else 0.0
     return CoverageScore(coverage=coverage, hits=hits)
+
+
+def ranking_key(
+    score: CoverageScore,
+    bm25_score: float,
+    document_name: str,
+    page_no: int,
+) -> tuple[float, int, float, str, int]:
+    return (
+        -score.coverage,
+        -score.hits,
+        bm25_score,
+        document_name.casefold(),
+        page_no,
+    )

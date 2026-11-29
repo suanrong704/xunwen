@@ -229,7 +229,8 @@
 | ADR-015 | 查找归一化先做 Unicode NFKC、大小写折叠，再仅删除拉丁字母与数字之间的连接符 | 让 `GPT-4`、`gpt4`、`ＧＰＴ４` 得到同一 token，同时保留日期、小数和百分号的可区分语义 | 删除所有单字 token，或改写 `2025-2026`、`3.14`、`50%` 的数字分隔符 |
 | ADR-016 | chunk 以页码为硬边界；短结构块不跨节、不跨页合并，并记录 `short_chunk` 警告 | 引用页码正确性优先于 chunk 长度整齐，避免多页内容被压缩到起始页 | 为凑足 `CHUNK_MIN_CHARS` 而跨节或跨页合并 |
 | ADR-017 | 查找归一化将中文年月日确定性地转换为 ISO 日期 | 同一日期在 Word 与 CSV 中可被相同查询命中 | 为不同来源保存互不相干的日期 token |
-| ADR-018 | 知识库状态门禁使用工作区级 IDF 加权覆盖率；查询词命中 chunk 的 `section` 时按 `SECTION_TITLE_IDF_WEIGHT=1.5` 计权 | 原始覆盖率受问题长度和答案数字词缺失影响，无法形成可校准分离 | 使用全库 df、跨工作区 df、未定义的标题加分或只看相对 BM25 分 |
+| ADR-018 | 知识库状态门禁使用工作区级 IDF 加权覆盖率；`section` 权重可由配置启用，P0 默认由 ADR-019 设为 `1.0` | 原始覆盖率受问题长度和答案数字词缺失影响，无法形成可校准分离 | 使用全库 df、跨工作区 df、未定义的标题加分或只看相对 BM25 分 |
+| ADR-019 | P0 节标题权重暂设为 `1.0`；最终排序按 IDF 覆盖率、hits、BM25、文档名、页码确定性决胜 | 标题字段尚未真实落地，1.5 代理权重无净收益且会改变负样本上限；并列不能依赖文件系统顺序 | 依赖 `Path.iterdir()` 顺序、浮点并列随机取首项或在无 section 数据时强行加权 |
 
 ### 4.2 运行模型
 
@@ -905,7 +906,7 @@ GET /licenses.json
 | `PROMPT_TOP_N` | `4` | 进入生成提示词的片段数 |
 | `RAG_COVERAGE_IDF_MIN` | `0.40` | 单 chunk 最低 IDF 加权覆盖率，必须由 AC-22 校准并回填 |
 | `RAG_MIN_HITS` | `2` | 单 chunk 最低命中词数；查询内容词不足时取内容词数 |
-| `SECTION_TITLE_IDF_WEIGHT` | `1.5` | 查询 token 命中 chunk.section 时的 IDF 权重倍数 |
+| `SECTION_TITLE_IDF_WEIGHT` | `1.0` | P0 暂不启用；待真实 chunker/section 落地后再校准 |
 | `STOPWORDS_FILE` | `app/backend/resources/zh_stopwords.txt` | 固定中文停用词表 |
 | `TOKEN_RULES_FILE` | `app/backend/resources/token_rules.json` | 固定分词、大小写和数字归一化规则 |
 | `RAG_CONTEXT_MAX_CHARS` | `6000` | 提示词证据上限 |
@@ -1064,6 +1065,7 @@ score_norm = 1 - (s - min_s) / (max_s - min_s) otherwise
 ```
 
 8. 只有一个结果或所有 `s` 相同都由上式的分差为 0 分支得到 `score_norm=1.0`；没有结果时 `coverage_idf=0`、`score_norm=0`。
+9. 最终候选排序必须确定：先按 `coverage_idf` 降序，再按 `hits` 降序，再按 BM25 分升序，再按文档名 Unicode 升序，最后按页码升序。禁止依赖数据库返回顺序或文件遍历顺序。
 
 `STOPWORDS_FILE` 和 `TOKEN_RULES_FILE` 必须随源码提交，启动时校验存在且可解析；禁止运行时下载或依赖系统 locale。
 
@@ -1091,7 +1093,7 @@ else:
     state = none
 ```
 
-IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区的 ready chunks，不得跨 chunk 合并命中词。`score_norm` 只用于结果排序和 `citation.score` 展示，不参与 `kb/none` 判定。工作区没有任何 `ready` 文档或查询内容词为 0 时直接进入 `none`。是否配置生成模型不参与状态判定。
+IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区的 ready chunks，不得跨 chunk 合并命中词。P0 默认 `SECTION_TITLE_IDF_WEIGHT=1.0` 时 `coverage_idf ∈ [0,1]`；若后续启用大于 1 的标题权重，值域上限相应为 `SECTION_TITLE_IDF_WEIGHT`。报告保留三位小数，门禁只与常量比较，不向用户展示为百分制。`hits` 有意包含仅命中 `section` 的词，但同一 token 只计一次。`score_norm` 只用于结果排序和 `citation.score` 展示，不参与 `kb/none` 判定。工作区没有任何 `ready` 文档或查询内容词为 0 时直接进入 `none`。是否配置生成模型不参与状态判定。
 
 ### 8.10 生成上下文
 
@@ -1445,6 +1447,7 @@ IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区�
 - 报告单列同义改写导致的 false negative，作为 P0 已知代价；P1 才允许用向量检索或查询扩展弥补。
 - 发布门要求：检索命中率不低于 90%，无答案 `none` 准确率 100%，引用页码正确率不低于 95%，整体 state 准确率不低于 93%。
 - “引用页码正确率”按 first citation 是否命中任一 `expected_targets` 计算；M1 预评测必须报告该观测值，但不作为 M1 门禁，M2/G3 才正式判定。
+- 冻结记录必须同时登记页面代理与 chunk 级近似结果；页面代理值不得替代 M2 的真实 chunk 重校准。单文档工作区结果作为风险观测保留。
 - 无答案 100% 是硬门。若按上面的阈值公式无法达到 90% 命中率，评测必须失败并触发 `CHG`；不得由脚本自动降低门限或删除题目。
 - 经产品负责人明确批准的 `CHG` 才可把命中率临时降为 85%。被判定为 `low_discrimination` 的题目仍保留在 `evaluation/cases.json`，在报告中单列，不得静默消失。
 - 修改 `RAG_COVERAGE_IDF_MIN`、`SECTION_TITLE_IDF_WEIGHT`、`token_df` 维护、分词停用词或检索 SQL 后必须重跑 AC-22，并提交新的报告。
@@ -1467,10 +1470,11 @@ IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区�
 | RISK-08 | Windows 文件锁 | 删除或读取失败 | flush/close、有限重试、明确错误 |
 | RISK-09 | 复用组件导致产品同质化或许可义务遗漏 | 失去主体性或无法发布 | 核心边界自持；许可清单自动生成并通过 AC-18、AC-21 |
 | RISK-10 | 弱 BM25 匹配被误判为知识库命中 | 错误断言和引用 | 绝对覆盖率门禁、停用词、AC-22 固定评测集 |
-| RISK-11 | 覆盖率只认原词，同义改写被判 none | 牺牲部分召回 | P0 接受并把 false negative 写入 AC-22 报告；P1 用向量检索或查询扩展改进 |
+| RISK-11 | 覆盖只认原词，同义改写被判 none；语料外 token 获得最大 IDF，在单文档工作区可能吞掉大量查询权重 | 牺牲部分召回并放大换词影响 | P0 接受并把 false negative 写入 AC-22 报告；M2 分层报告单文档风险，P1 用向量检索或查询扩展改进 |
 | RISK-12 | 到后期才发现覆盖率分布重叠，无法达到 AC-22 | 最后阶段被迫改规格 | M1 用 M0 冻结的 12 题预评测；重叠时提前改切片和归一化 |
 | RISK-13 | 评测语料被替换或题目指向不存在的文档 | 评测结果不可复现或错文档引用假通过 | M0 冻结 `corpus.sha256`、题集摘要和预评测清单；校验 `expected_targets` |
 | RISK-14 | 用截断 `quote` 判断关键词导致 AC-22 假失败 | 误调阈值和切片 | 门禁只检查 chunk 全文；`quote_has_keyword` 仅观测 |
+| RISK-15 | IDF 阈值对工作区文档构成敏感，单文档工作区的覆盖窗口可能显著收窄 | 同一阈值下召回率随工作区规模变化 | P0 阈值只在冻结的三文档评测工作区校准；M2 增加单文档/多文档分层报告，用户文档说明不承诺同一召回率 |
 
 ---
 

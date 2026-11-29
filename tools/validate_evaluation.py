@@ -12,7 +12,8 @@ import pdfplumber
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 
-from backend.services.retrieval_score import idf, score_chunk
+from backend.config import SECTION_TITLE_IDF_WEIGHT
+from backend.services.retrieval_score import idf, ranking_key, score_chunk
 from backend.services.tokenizer import normalize_lookup_text, normalize_tokens
 
 EVALUATION = ROOT / "evaluation"
@@ -104,6 +105,7 @@ def target_text(path: Path, page: int) -> str:
         try:
             parts = []
             for sheet in workbook.worksheets:
+                parts.append(sheet.title)
                 for row in sheet.iter_rows(values_only=True):
                     parts.extend(str(value) for value in row if value is not None)
             return "\n".join(parts)
@@ -204,25 +206,32 @@ class EvaluationTest(unittest.TestCase):
     def _best_page(self, case, section_weight: float):
         chunks, df, chunk_count = self._scenario_proxy(case["scenario"])
         query = set(normalize_tokens(case["question"]))
-        best = None
+        best_key = None
+        best_record = None
         for chunk in chunks:
             result = score_chunk(
                 query,
                 chunk["tokens"],
-                chunk["section"] if section_weight > 1 else set(),
+                chunk["section"],
                 df,
                 chunk_count,
                 section_weight,
             )
-            candidate = (
-                result.coverage,
-                result.hits,
+            candidate_key = ranking_key(
+                result,
+                0.0,
                 chunk["doc"],
                 chunk["page"],
             )
-            if best is None or candidate[0] > best[0]:
-                best = candidate
-        return best
+            if best_key is None or candidate_key < best_key:
+                best_key = candidate_key
+                best_record = (
+                    result.coverage,
+                    result.hits,
+                    chunk["doc"],
+                    chunk["page"],
+                )
+        return best_record
 
     def test_negative_strength_matches_page_idf(self):
         for case in self.cases:
@@ -237,7 +246,10 @@ class EvaluationTest(unittest.TestCase):
         answerable = [case for case in self.cases if case["answerable"]]
         negatives = [case for case in self.cases if not case["answerable"]]
         best_pages = {
-            case["id"]: self._best_page(case, section_weight=1.5)
+            case["id"]: self._best_page(
+                case,
+                section_weight=SECTION_TITLE_IDF_WEIGHT,
+            )
             for case in self.cases
         }
         hit_rate = sum(
@@ -258,6 +270,43 @@ class EvaluationTest(unittest.TestCase):
             }
             expected_hits += (best[2], best[3]) in expected
         self.assertGreaterEqual(expected_hits / len(answerable), 0.95)
+
+    def test_ties_are_deterministic_and_include_expected_target(self):
+        for case in self.cases:
+            if not case["answerable"]:
+                continue
+            chunks, df, chunk_count = self._scenario_proxy(case["scenario"])
+            query = set(normalize_tokens(case["question"]))
+            scored = []
+            for chunk in chunks:
+                result = score_chunk(
+                    query,
+                    chunk["tokens"],
+                    set(),
+                    df,
+                    chunk_count,
+                    SECTION_TITLE_IDF_WEIGHT,
+                )
+                scored.append(
+                    (
+                        ranking_key(result, 0.0, chunk["doc"], chunk["page"]),
+                        (chunk["doc"], chunk["page"]),
+                        result.coverage,
+                    )
+                )
+            scored.sort()
+            max_coverage = scored[0][2]
+            tied = {
+                location
+                for _, location, coverage in scored
+                if abs(coverage - max_coverage) < 1e-12
+            }
+            expected = {
+                (target["doc"], target["page"])
+                for target in case["expected_targets"]
+            }
+            self.assertTrue(expected & tied, case["id"])
+            self.assertIn(scored[0][1], expected, case["id"])
 
     def test_ids_and_questions_are_unique(self):
         ids = [case["id"] for case in self.cases]

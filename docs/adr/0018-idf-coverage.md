@@ -17,8 +17,9 @@ idf(t) = ln((chunk_count + 1) / (df(t) + 1)) + 1
 coverage_idf = matched_weight / query_weight
 ```
 
-A query token that matches the chunk's section title receives a
-`1.5 × idf` weight. Maintain document frequency in
+A query token that matches the chunk's section title may receive a configurable
+multiplier. P0 defaults that multiplier to `1.0` under ADR-019 until real
+section extraction exists. Maintain document frequency in
 `token_df(workspace_id, token, df, updated_at)` and update it transactionally
 whenever chunks or readiness change.
 

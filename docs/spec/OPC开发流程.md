@@ -242,6 +242,7 @@ test(AC-09): cover SSE citation ordering
 - 建立 `tools/run_eval.py`，支持 `--ids` 和 `--scenario` 子集运行；M1 用冻结的 12 个 ID 执行预评测。
 - 按 `evaluation/precheck.json` 的 12 题运行预评测，其中 4 题为无答案题；使用 2–3 份实际演示材料。
 - 输出 `evaluation/precheck.md`，记录每题命中的 `(doc, page)`、`best_cov_idf`、`best_hits`、first citation 是否命中 `expected_targets`、有答案题最低覆盖率、无答案题最高覆盖率及两者的差值。
+- 冻结记录分别登记页面代理和 400/600/80 不跨页近似 chunk 结果，并注明二者都不是 M2 真实 chunk 验收；同时登记单文档工作区风险。
 
 出口门禁：
 

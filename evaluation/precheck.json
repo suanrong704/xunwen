@@ -85,7 +85,7 @@
   {
     "id": "job-06",
     "scenario": "job",
-    "question": "技能矩阵中 A/B 测试的年限和证据项目？",
+    "question": "“技能矩阵”和“项目证据”两张表中，A/B 测试对应哪个项目？",
     "answerable": true,
     "expected_targets": [
       {
