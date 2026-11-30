@@ -49,6 +49,18 @@ class OfficeTextParserTest(unittest.TestCase):
             parsed = parse_txt(path)
             self.assertIn("中文路径内容", parsed.markdown)
 
+    def test_text_parsers_strip_bom(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            txt = Path(tmp) / "bom.txt"
+            txt.write_text("\ufeff第一段", encoding="utf-8")
+            self.assertNotIn("\ufeff", parse_txt(txt).markdown)
+
+            md = Path(tmp) / "bom.md"
+            md.write_text("\ufeff# 标题", encoding="utf-8")
+            parsed = parse_markdown(md)
+            self.assertNotIn("\ufeff", parsed.markdown)
+            self.assertTrue(any(block.kind == "heading" for block in parsed.blocks))
+
 
 if __name__ == "__main__":
     unittest.main()

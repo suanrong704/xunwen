@@ -18,7 +18,7 @@ def parse_csv(path: Path):
 
 
 def parse_txt(path: Path):
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8-sig")
     builder = ParsedBuilder()
     builder.text(text, 1, "")
     if not builder.blocks:
@@ -27,7 +27,7 @@ def parse_txt(path: Path):
 
 
 def parse_markdown(path: Path):
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8-sig")
     builder = ParsedBuilder()
     section = ""
     table_lines: list[str] = []

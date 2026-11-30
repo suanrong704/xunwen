@@ -49,8 +49,11 @@ class PdfParserTest(unittest.TestCase):
 
     def test_table_pdf_produces_markdown_table(self):
         parsed = parse_pdf(FIXTURES / "table.pdf")
-        self.assertTrue(any(block.kind == "table" for block in parsed.blocks))
+        tables = [block for block in parsed.blocks if block.kind == "table"]
+        self.assertEqual(len(tables), 1)
         self.assertIn("|", parsed.markdown)
+        self.assertIn("table_fallback", parsed.warnings)
+        self.assertEqual(parsed.markdown.count("课堂参与"), 1)
 
 
 if __name__ == "__main__":

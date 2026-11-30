@@ -888,6 +888,9 @@ GET /licenses.json
 | `invalid_file_type` | 422 | 类型不在白名单 |
 | `file_too_large` | 422 | 超过 50 MB |
 | `empty_text` | — | 仅写入 document/job 状态，不作为 HTTP 错误响应 |
+| `ocr_required` | — | 扫描件需要 OCR，仅写入 document/job 状态 |
+| `parse_timeout` | — | 解析超时，仅写入 document/job 状态 |
+| `parse_failed` | — | 其他解析失败，仅写入 document/job 状态 |
 | `validation_error` | 422 | 字段不合法 |
 | `provider_unavailable` | 503 | 生成或联网能力不可用 |
 | `job_interrupted` | 500 | 进程重启导致任务中断 |
@@ -967,12 +970,12 @@ GET /licenses.json
 2. 使用 pdfplumber 的文本行和字符数据形成文本块，保留页码与字符区间。
 3. 计算正文中位字号；字号达到正文的 `PDF_HEADING_SCALE` 倍，或字体名称包含 `Bold`、`Black`、`Heavy` 时，识别为标题。
 4. 维护章节栈，标题变化时更新 `section`。
-5. 使用 `page.extract_tables()` 提取表格并规范化为 Markdown；不得另写通用表格识别器覆盖其职责。
-6. 没有有效表格、行列不一致或单元格无法组行时，降级为普通文本块，并在 meta 写入 `table_fallback`。
+5. 使用 `page.find_tables()` 提取表格并规范化为 Markdown；不得另写通用表格识别器覆盖其职责。
+6. 有效表格必须至少有 2 行 2 列、表头至少 2 个非空单元格、所有行列宽度一致且没有合并或 `None` 单元格；有效表格覆盖的文本行不得再作为普通文本块输出。没有有效表格、行列不一致或单元格无法组行时，降级为普通文本块，并在 meta 写入 `table_fallback`。
 7. pdfplumber 已声明的 pypdfium2 依赖保留在锁定清单中，不直接在业务代码中重复实现 PDF 渲染或解析。
 8. `documents.page_count` 等于 PDF 总页数；页数大于 0。
 
-扫描件检测：文档总文本字符数小于 `PDF_MIN_TEXT_CHARS_PER_DOC` 时，无论页数多少都解析失败，`documents.err` 为 `可能是扫描件，需 OCR（本期不支持）`。解析成功但切片后仍为 0 条时，文档置为 `failed`，错误码 `empty_text`。
+扫描件检测：文档总文本字符数小于 `PDF_MIN_TEXT_CHARS_PER_DOC` 时，无论页数多少都解析失败，`documents.err` 与 `jobs.err` 只写机器码 `ocr_required`；中文提示 `可能是扫描件，需 OCR（本期不支持）` 由错误码表提供。解析超时写 `parse_timeout`，其他解析失败写 `parse_failed`，均不得把中文消息拼入 `err`。解析成功但切片后仍为 0 条时，文档置为 `failed`，错误码 `empty_text`。
 
 ### 8.3 DOCX
 
@@ -1326,7 +1329,7 @@ IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区�
 **AC-06 扫描件边界**
 
 - 上传无文本层且多页的 PDF，以及一份无文本层的单页 PDF。
-- 文档状态为 `failed`，错误信息包含 `需 OCR`，不生成 chunks。
+- 文档状态为 `failed`，`err` 为 `ocr_required`，前端由错误码表展示“需 OCR”，不生成 chunks。
 - 上传一份可解析但切片后为 0 条的 fixture，文档状态为 `failed`，错误码为 `empty_text`。
 
 **AC-20 解析进程与中断恢复**

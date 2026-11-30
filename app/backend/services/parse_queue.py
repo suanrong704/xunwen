@@ -109,7 +109,18 @@ def process_document_job(job_id: str, settings: Settings) -> None:
                     job_id,
                     "failed",
                     progress=0,
-                    err=f"{exc.code}: {exc.message}",
+                    err=exc.code,
+                )
+            return
+        except Exception:
+            logger.exception("parse runner failed unexpectedly for job %s", job_id)
+            with conn:
+                transition_job(
+                    conn,
+                    job_id,
+                    "failed",
+                    progress=0,
+                    err="parse_failed",
                 )
             return
         with conn:
@@ -119,7 +130,7 @@ def process_document_job(job_id: str, settings: Settings) -> None:
                 job_id,
                 "failed",
                 progress=60,
-                err="chunking_not_ready: 解析完成，等待索引实现。",
+                err="chunking_not_ready",
             )
     finally:
         conn.close()

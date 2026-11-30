@@ -16,6 +16,7 @@ from backend.auth import utc_now
 from backend.config import Settings
 from backend.db import connect
 from backend.main import create_app
+from backend.services.parse_queue import process_document_job
 from backend.services.jobs import recover_interrupted_jobs
 from backend.services.parse_queue import ParseQueue
 
@@ -163,7 +164,7 @@ class UploadTest(unittest.TestCase):
                 ).json()
                 page7_job = wait_for_terminal(client, headers, page7["job_id"])
                 self.assertEqual(page7_job["status"], "failed")
-                self.assertIn("chunking_not_ready", page7_job["err"])
+                self.assertEqual(page7_job["err"], "chunking_not_ready")
 
                 scanned = client.post(
                     f"/api/workspaces/{workspace_id}/documents",
@@ -178,8 +179,7 @@ class UploadTest(unittest.TestCase):
                 ).json()
                 scanned_job = wait_for_terminal(client, headers, scanned["job_id"])
                 self.assertEqual(scanned_job["status"], "failed")
-                self.assertIn("ocr_required", scanned_job["err"])
-                self.assertIn("需 OCR", scanned_job["err"])
+                self.assertEqual(scanned_job["err"], "ocr_required")
 
 
 class ParseQueueTest(unittest.TestCase):
@@ -270,6 +270,60 @@ class JobRecoveryTest(unittest.TestCase):
                     conn.execute("SELECT err FROM jobs WHERE id=?", (job_id,)).fetchone()[0],
                     "job_interrupted",
                 )
+            finally:
+                conn.close()
+
+    def test_unexpected_runner_exception_becomes_parse_failed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = make_settings(tmp)
+            app = create_app(settings, parse_runner=lambda job_id, s: None)
+            with TestClient(app):
+                conn = sqlite3.connect(settings.db_path)
+                try:
+                    conn.execute("PRAGMA foreign_keys=ON")
+                    now = utc_now()
+                    conn.execute(
+                        "INSERT INTO tenants(id,name,plan,status,created_at) VALUES('t','个人空间','free','active',?)",
+                        (now,),
+                    )
+                    conn.execute(
+                        "INSERT INTO users(id,tenant_id,email,password_hash,role,created_at) VALUES('u','t','u@example.com','x','owner',?)",
+                        (now,),
+                    )
+                    conn.execute(
+                        "INSERT INTO workspaces(id,tenant_id,name,scenario,created_at) VALUES('w','t','w','study',?)",
+                        (now,),
+                    )
+                    conn.execute(
+                        "INSERT INTO documents(id,workspace_id,filename,mime,size,path,status,created_at) VALUES('d','w','a.pdf','application/pdf',1,'w/d.pdf','pending',?)",
+                        (now,),
+                    )
+                    conn.execute(
+                        "INSERT INTO jobs(id,workspace_id,document_id,status,progress,created_at) VALUES('j','w','d','pending',0,?)",
+                        (now,),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+
+                with (
+                    self.assertLogs(
+                        "backend.services.parse_queue",
+                        level="ERROR",
+                    ),
+                    patch(
+                        "backend.services.parse_queue.run_parse_subprocess",
+                        side_effect=RuntimeError("boom"),
+                    ),
+                ):
+                    process_document_job("j", settings)
+
+            conn = sqlite3.connect(settings.db_path)
+            try:
+                row = conn.execute(
+                    "SELECT status, err FROM jobs WHERE id='j'"
+                ).fetchone()
+                self.assertEqual(row, ("failed", "parse_failed"))
             finally:
                 conn.close()
 
