@@ -24,6 +24,7 @@
 | 017 | 中文年月日归一化为 ISO 日期 | Accepted | 2026-11-30 |
 | 018 | 工作区级 IDF 加权覆盖率与节标题权重 | Accepted | 2026-11-30 |
 | 019 | 确定性候选排序；P0 暂不启用节标题权重 | Accepted | 2026-11-30 |
+| 020 | M1 应用工厂、单 worker 与固定健康/worker 契约 | Accepted | 2026-12-01 |
 
 ## Creating a New ADR
 

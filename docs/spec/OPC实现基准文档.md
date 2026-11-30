@@ -1,6 +1,6 @@
 # 循文 P0 开发规格与验收基准
 
-> 文档状态：V3.2  
+> 文档状态：V3.3
 > 生效日期：2026-11-30  
 > 适用范围：结课版 P0 的产品行为、技术契约、验收标准和发布边界  
 > 自研代码许可：Apache-2.0
@@ -231,6 +231,7 @@
 | ADR-017 | 查找归一化将中文年月日确定性地转换为 ISO 日期 | 同一日期在 Word 与 CSV 中可被相同查询命中 | 为不同来源保存互不相干的日期 token |
 | ADR-018 | 知识库状态门禁使用工作区级 IDF 加权覆盖率；`section` 权重可由配置启用，P0 默认由 ADR-019 设为 `1.0` | 原始覆盖率受问题长度和答案数字词缺失影响，无法形成可校准分离 | 使用全库 df、跨工作区 df、未定义的标题加分或只看相对 BM25 分 |
 | ADR-019 | P0 节标题权重暂设为 `1.0`；最终排序按 IDF 覆盖率、hits、BM25、文档名、页码确定性决胜 | 标题字段尚未真实落地，1.5 代理权重无净收益且会改变负样本上限；并列不能依赖文件系统顺序 | 依赖 `Path.iterdir()` 顺序、浮点并列随机取首项或在无 section 数据时强行加权 |
+| ADR-020 | M1 使用应用工厂、单 worker 线程和单解析子进程；健康检查与 worker 输入使用固定 JSON 契约 | 保证测试可注入临时配置，并让串行队列和子进程边界可独立验证 | 在 import 时绑定生产数据库、全局启动匿名线程或拼接命令字符串传参 |
 
 ### 4.2 运行模型
 
@@ -242,6 +243,7 @@
 - 解析：API 进程启动一个子进程执行当前 job；全局同时只允许一个解析子进程。
 - 子进程超时使用 `PARSE_TIMEOUT_SECONDS`；超时后终止并把任务标记为 `failed`。
 - 应用重启时，任何 `pending`、`parsing`、`chunking` 任务标记为 `failed`，错误码 `job_interrupted`。
+- worker 输入固定为一个 JSON 命令行参数：`doc_id`、`workspace_id`、`source_path`、`extension`、`output_dir`。子进程仅在所有输出文件 flush 并关闭后以 0 退出。
 - 摘要由独立单线程池执行，并发为 `SUMMARY_CONCURRENCY`；“排队”对应 `pending`，“执行”对应 `generating`。
 - 解析只能用标准库 `subprocess` 管理；路径参数使用 JSON 传递，不拼接命令字符串。
 
@@ -633,6 +635,7 @@ CREATE INDEX idx_api_tokens_workspace ON api_tokens(workspace_id);
 
 - 404 同时用于“资源不存在”和“跨租户不可见”，避免泄露资源是否存在。
 - SSE 是唯一例外响应格式，错误发生在流开始前时仍返回 JSON；流开始后使用 `error` 事件。
+- `GET /health` 是公开端点，不写数据库、不启动解析任务，返回 `{"status":"ok","version":"0.1.0"}`。
 
 ### 6.2 认证
 
@@ -650,6 +653,10 @@ GET /api/auth/me
 ```
 
 密码至少 8 个字符。密码使用标准库 `hashlib.scrypt(n=16384, r=8, p=1, dklen=32)` 和每用户随机盐；存储格式为 `scrypt$<salt_b64>$<hash_b64>`。邮箱冲突返回 409 `email_exists`。
+
+JWT 使用 HS256，claims 固定为 `sub=user_id`、`tenant_id`、`exp`（UTC 过期时间）。`Authorization` 必须使用 `Bearer <jwt>`；缺失、签名错误或过期统一返回 401 `unauthorized`。
+
+注册在单个事务中创建一个 tenant 和一个 owner user。`tenant.name` 固定为“个人空间”，邮箱只保存在 `users.email`，不回显为租户名称。
 
 ### 6.3 工作区
 
