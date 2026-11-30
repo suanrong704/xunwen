@@ -1,6 +1,6 @@
 # 循文 P0 开发规格与验收基准
 
-> 文档状态：V3.3
+> 文档状态：V3.4
 > 生效日期：2026-11-30  
 > 适用范围：结课版 P0 的产品行为、技术契约、验收标准和发布边界  
 > 自研代码许可：Apache-2.0
@@ -232,6 +232,7 @@
 | ADR-018 | 知识库状态门禁使用工作区级 IDF 加权覆盖率；`section` 权重可由配置启用，P0 默认由 ADR-019 设为 `1.0` | 原始覆盖率受问题长度和答案数字词缺失影响，无法形成可校准分离 | 使用全库 df、跨工作区 df、未定义的标题加分或只看相对 BM25 分 |
 | ADR-019 | P0 节标题权重暂设为 `1.0`；最终排序按 IDF 覆盖率、hits、BM25、文档名、页码确定性决胜 | 标题字段尚未真实落地，1.5 代理权重无净收益且会改变负样本上限；并列不能依赖文件系统顺序 | 依赖 `Path.iterdir()` 顺序、浮点并列随机取首项或在无 section 数据时强行加权 |
 | ADR-020 | M1 使用应用工厂、单 worker 线程和单解析子进程；健康检查与 worker 输入使用固定 JSON 契约 | 保证测试可注入临时配置，并让串行队列和子进程边界可独立验证 | 在 import 时绑定生产数据库、全局启动匿名线程或拼接命令字符串传参 |
+| ADR-021 | JWT 中间件只作用于 `/api/*`；`tenant_id` claim 仅作一致性断言，真实租户从数据库用户记录读取 | 防止静态页面被误拦截，也防止伪造 claim 直接成为授权来源 | 用 JWT claim 直接过滤租户数据，或让首页/health/static/vendor 依赖 Bearer |
 
 ### 4.2 运行模型
 
@@ -363,7 +364,7 @@ OPC_WEB_API_KEY=
 OPC_WATERMARK=false
 ```
 
-未设置 `OPC_JWT_SECRET` 时，首次启动生成 32 字节随机密钥并保存到 `app/data/.jwt_secret`。不得把密钥写入日志或数据库。
+未设置 `OPC_JWT_SECRET` 时，首次启动生成 32 字节随机密钥并保存到当前 `Settings.data_dir/.jwt_secret`。默认 data_dir 为 `app/data`，测试可注入临时目录。不得把密钥写入日志或数据库。
 
 ---
 
@@ -625,6 +626,7 @@ CREATE INDEX idx_api_tokens_workspace ON api_tokens(workspace_id);
 
 - Web API 前缀：`/api`。
 - 除 `/api/auth/register`、`/api/auth/login`、`/api/public/*` 和 OpenAI 兼容端点外，全部要求 `Authorization: Bearer <jwt>`。
+- JWT 中间件只作用于 `/api/*`；`/health`、`/`、`/static/*`、`/vendor/*` 一律公开。OpenAI 兼容端点使用 API Token，不进入 JWT 中间件。
 - OpenAI 兼容端点只接受 API Token，不接受 Web JWT。
 - 请求和响应均为 UTF-8 JSON，上传除外。
 - 错误格式固定：
@@ -654,7 +656,7 @@ GET /api/auth/me
 
 密码至少 8 个字符。密码使用标准库 `hashlib.scrypt(n=16384, r=8, p=1, dklen=32)` 和每用户随机盐；存储格式为 `scrypt$<salt_b64>$<hash_b64>`。邮箱冲突返回 409 `email_exists`。
 
-JWT 使用 HS256，claims 固定为 `sub=user_id`、`tenant_id`、`exp`（UTC 过期时间）。`Authorization` 必须使用 `Bearer <jwt>`；缺失、签名错误或过期统一返回 401 `unauthorized`。
+JWT 使用 HS256，claims 固定为 `sub=user_id`、`tenant_id`、`exp`（UTC 过期时间）。`Authorization` 必须使用 `Bearer <jwt>`；缺失、签名错误或过期统一返回 401 `unauthorized`。鉴权必须使用 `sub` 查询 `users`，取得用户当前状态和真实 `tenant_id`；只有用户存在、状态为 active 且 `tenant_id` claim 与数据库值一致时才通过。所有租户过滤使用数据库中的 `tenant_id`，不得直接把 claim 作为授权来源。
 
 注册在单个事务中创建一个 tenant 和一个 owner user。`tenant.name` 固定为“个人空间”，邮箱只保存在 `users.email`，不回显为租户名称。
 
