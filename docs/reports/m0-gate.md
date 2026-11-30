@@ -1,8 +1,15 @@
 # M0 Gate Report
 
-**Status:** PASS  
-**Verified commit:** `659308d`  
+- **Status:** PASS
+- **Verified runtime commit:** `659308d`
+- **Report first committed:** `0a20d19`
 **Verified date:** 2026-11-30
+
+The runtime and frozen-input evidence was collected at `659308d`. The report
+was first committed at `0a20d19`; intervening commits changed only README,
+feature-tracking and report documentation. Later closure commits change only
+documentation, the human-readable precheck and license-review metadata; they do
+not alter runtime code, frozen corpus, `cases.json`, or `precheck.json`.
 
 ## Repository
 
@@ -43,10 +50,10 @@ app\.venv\Scripts\python.exe -m unittest discover -s tests -v
 Ran 19 tests: PASS
 
 app\.venv\Scripts\python.exe -m unittest tools\validate_fixtures.py tools\validate_corpus.py tools\validate_evaluation.py -v
-Ran 21 tests: PASS
+Ran 22 tests: PASS
 ```
 
-Total: 40 tests passing.
+Total: 41 tests passing.
 
 ## Frozen Evaluation
 
@@ -75,7 +82,9 @@ evidence; the real chunker must rerun the frozen set.
 
 - `web/licenses.json` contains 64 package/vendored entries.
 - Installed versions match the lock file with 0 mismatches.
-- No blocked AGPL/GPL/SSPL/BUSL/Commons Clause entries.
+- No unreviewed components outside the approved dependency list. MPL-2.0
+  `certifi 2026.11.20` is explicitly reviewed in
+  `docs/changes/CHG-20261130-04.md`.
 - PDFium, pypdfium2, pdfplumber, Pillow, pdfminer.six and Pico license data are
   included.
 - `pip-audit`: 65 dependencies scanned, 0 known vulnerabilities.

@@ -20,6 +20,7 @@ EVALUATION = ROOT / "evaluation"
 CORPUS = EVALUATION / "corpus"
 CASES_PATH = EVALUATION / "cases.json"
 PRECHECK_PATH = EVALUATION / "precheck.json"
+PRECHECK_REPORT = EVALUATION / "precheck.md"
 SCENARIOS = ("study", "job", "create")
 
 
@@ -408,6 +409,17 @@ class EvaluationTest(unittest.TestCase):
         for case in self.precheck:
             self.assertIn(case["id"], cases_by_id)
             self.assertEqual(case, cases_by_id[case["id"]])
+
+    def test_precheck_markdown_matches_frozen_json(self):
+        report = PRECHECK_REPORT.read_text(encoding="utf-8")
+        for case in self.precheck:
+            self.assertIn(case["id"], report)
+            self.assertIn(case["question"], report)
+            for target in case["expected_targets"]:
+                self.assertIn(
+                    f"{target['doc']} p{target['page']}",
+                    report,
+                )
 
     def test_json_source_references_exist(self):
         template = ROOT / "docs" / "evaluation" / "45题命题模板与核对清单.md"
