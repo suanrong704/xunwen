@@ -1,0 +1,77 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+
+from backend.auth import UserContext, utc_now
+from backend.dependencies import get_current_user, get_db
+from backend.errors import ApiError
+from backend.models import OkResponse, WorkspaceCreate, WorkspaceListItem, WorkspaceResponse
+from backend.services.ids import new_id
+from backend.services.scenario import infer_scenario
+
+router = APIRouter(prefix="/api/workspaces", tags=["workspaces"])
+
+
+@router.get("", response_model=list[WorkspaceListItem])
+def list_workspaces(
+    user: UserContext = Depends(get_current_user),
+    conn=Depends(get_db),
+) -> list[WorkspaceListItem]:
+    rows = conn.execute(
+        """
+        SELECT w.id, w.name, w.scenario, COUNT(d.id) AS doc_count
+        FROM workspaces w
+        LEFT JOIN documents d ON d.workspace_id = w.id
+        WHERE w.tenant_id = ?
+        GROUP BY w.id, w.name, w.scenario
+        ORDER BY w.created_at, w.id
+        """,
+        (user.tenant_id,),
+    ).fetchall()
+    return [WorkspaceListItem(**dict(row)) for row in rows]
+
+
+@router.post("", response_model=WorkspaceResponse, status_code=201)
+def create_workspace(
+    body: WorkspaceCreate,
+    user: UserContext = Depends(get_current_user),
+    conn=Depends(get_db),
+) -> WorkspaceResponse:
+    scenario = body.scenario or infer_scenario(body.name)
+    workspace_id = new_id()
+    with conn:
+        conn.execute(
+            """
+            INSERT INTO workspaces(
+                id, tenant_id, name, scenario, created_at
+            ) VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                workspace_id,
+                user.tenant_id,
+                body.name,
+                scenario,
+                utc_now(),
+            ),
+        )
+    return WorkspaceResponse(id=workspace_id, name=body.name, scenario=scenario)
+
+
+@router.delete("/{workspace_id}", response_model=OkResponse)
+def delete_workspace(
+    workspace_id: str,
+    user: UserContext = Depends(get_current_user),
+    conn=Depends(get_db),
+) -> OkResponse:
+    row = conn.execute(
+        "SELECT id FROM workspaces WHERE id = ? AND tenant_id = ?",
+        (workspace_id, user.tenant_id),
+    ).fetchone()
+    if row is None:
+        raise ApiError(404, "not_found", "资源不存在。")
+    with conn:
+        conn.execute(
+            "DELETE FROM workspaces WHERE id = ? AND tenant_id = ?",
+            (workspace_id, user.tenant_id),
+        )
+    return OkResponse()

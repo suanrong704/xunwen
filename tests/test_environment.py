@@ -20,9 +20,12 @@ class EnvironmentTest(unittest.TestCase):
 
     def test_sqlite_fts5(self):
         conn = sqlite3.connect(":memory:")
-        enabled = conn.execute(
-            "SELECT sqlite_compileoption_used('ENABLE_FTS5')"
-        ).fetchone()[0]
+        try:
+            enabled = conn.execute(
+                "SELECT sqlite_compileoption_used('ENABLE_FTS5')"
+            ).fetchone()[0]
+        finally:
+            conn.close()
         self.assertEqual(enabled, 1)
 
 
