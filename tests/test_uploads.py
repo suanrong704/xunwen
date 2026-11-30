@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import sys
 import tempfile
@@ -163,8 +164,55 @@ class UploadTest(unittest.TestCase):
                     },
                 ).json()
                 page7_job = wait_for_terminal(client, headers, page7["job_id"])
-                self.assertEqual(page7_job["status"], "failed")
-                self.assertEqual(page7_job["err"], "chunking_not_ready")
+                self.assertEqual(page7_job["status"], "ready")
+                self.assertIsNone(page7_job["err"])
+                documents = client.get(
+                    f"/api/workspaces/{workspace_id}/documents",
+                    headers=headers,
+                ).json()
+                page7_document = next(
+                    document
+                    for document in documents
+                    if document["id"] == page7["doc_id"]
+                )
+                self.assertEqual(page7_document["page_count"], 8)
+                page7_chunks = client.get(
+                    f"/api/documents/{page7['doc_id']}/chunks",
+                    headers=headers,
+                ).json()
+                self.assertTrue(
+                    any(chunk["page_no"] == 7 for chunk in page7_chunks)
+                )
+
+                short_text = client.post(
+                    f"/api/workspaces/{workspace_id}/documents",
+                    headers=headers,
+                    files={
+                        "file": (
+                            "短文本.txt",
+                            "短文本。".encode("utf-8"),
+                            "text/plain",
+                        )
+                    },
+                ).json()
+                short_job = wait_for_terminal(
+                    client,
+                    headers,
+                    short_text["job_id"],
+                )
+                self.assertEqual(short_job["status"], "ready")
+                short_chunks = client.get(
+                    f"/api/documents/{short_text['doc_id']}/chunks",
+                    headers=headers,
+                ).json()
+                self.assertEqual(len(short_chunks), 1)
+                meta_path = (
+                    settings.data_dir
+                    / "parsed"
+                    / f"{short_text['doc_id']}.meta.json"
+                )
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                self.assertIn("short_chunk", meta["warnings"])
 
                 scanned = client.post(
                     f"/api/workspaces/{workspace_id}/documents",

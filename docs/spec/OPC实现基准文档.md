@@ -597,6 +597,7 @@ CREATE INDEX idx_api_tokens_workspace ON api_tokens(workspace_id);
 19. `token_df` 必须以 `workspace_id` 隔离；`df` 等于该工作区内包含 token 的 ready chunks 数，`N` 等于该工作区 ready chunks 总数。
 20. chunk 新增、删除、重切或文档状态变化时，`token_df` 必须在同一事务中同步更新；不得使用其他工作区或未就绪文档计算 IDF。
 21. `SECTION_TITLE_IDF_WEIGHT` 只对查询 token 同时命中 chunk 的 `section` 时生效，默认值为 `1.5`。
+22. 删除或重切索引前，若 chunk 与 `chunks_fts` 行数不一致、待删除 token 的 `df<1` 或减量会使 `df<0`，必须抛出 `IndexInconsistencyError` 并回滚事务，不得先删除 chunks 或依赖 SQLite `CHECK` 兜底。
 
 ### 5.4 删除语义
 

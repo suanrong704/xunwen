@@ -130,3 +130,18 @@ def write_parsed(parsed: ParsedDocument, output_dir: Path, doc_id: str) -> None:
         stream.flush()
     markdown_tmp.replace(markdown_path)
     meta_tmp.replace(meta_path)
+
+
+def read_parsed(output_dir: Path, doc_id: str) -> ParsedDocument:
+    output_dir = Path(output_dir)
+    markdown = (output_dir / f"{doc_id}.md").read_text(encoding="utf-8")
+    meta = json.loads(
+        (output_dir / f"{doc_id}.meta.json").read_text(encoding="utf-8")
+    )
+    return ParsedDocument(
+        page_count=int(meta["page_count"]),
+        markdown=markdown,
+        blocks=[Block(**block) for block in meta["blocks"]],
+        sections=list(meta.get("sections", [])),
+        warnings=list(meta.get("warnings", [])),
+    )

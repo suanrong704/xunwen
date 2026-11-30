@@ -10,9 +10,13 @@ import threading
 import time
 from collections.abc import Callable
 
+from backend.auth import utc_now
 from backend.config import PARSE_TIMEOUT_SECONDS, Settings
 from backend.db import connect
+from backend.services.chunker import build_chunks
+from backend.services.index import mark_document_failed, replace_document_chunks
 from backend.services.jobs import transition_job
+from backend.services.parsed import read_parsed, write_parsed
 
 logger = logging.getLogger(__name__)
 
@@ -103,34 +107,40 @@ def process_document_job(job_id: str, settings: Settings) -> None:
         try:
             run_parse_subprocess(settings, payload)
         except ParseExecutionError as exc:
-            with conn:
-                transition_job(
-                    conn,
-                    job_id,
-                    "failed",
-                    progress=0,
-                    err=exc.code,
-                )
+            mark_document_failed(conn, job["document_id"], exc.code, utc_now())
             return
         except Exception:
             logger.exception("parse runner failed unexpectedly for job %s", job_id)
-            with conn:
-                transition_job(
-                    conn,
-                    job_id,
-                    "failed",
-                    progress=0,
-                    err="parse_failed",
-                )
-            return
-        with conn:
-            transition_job(conn, job_id, "chunking", progress=60)
-            transition_job(
+            mark_document_failed(
                 conn,
-                job_id,
-                "failed",
-                progress=60,
-                err="chunking_not_ready",
+                job["document_id"],
+                "parse_failed",
+                utc_now(),
+            )
+            return
+        try:
+            with conn:
+                transition_job(conn, job_id, "chunking", progress=60)
+            output_dir = settings.data_dir / "parsed"
+            parsed = read_parsed(output_dir, job["document_id"])
+            warnings_before = list(parsed.warnings)
+            chunks = build_chunks(parsed)
+            if parsed.warnings != warnings_before:
+                write_parsed(parsed, output_dir, job["document_id"])
+            replace_document_chunks(
+                conn,
+                job["document_id"],
+                chunks,
+                parsed.page_count,
+                utc_now(),
+            )
+        except Exception:
+            logger.exception("document indexing failed for job %s", job_id)
+            mark_document_failed(
+                conn,
+                job["document_id"],
+                "parse_failed",
+                utc_now(),
             )
     finally:
         conn.close()
