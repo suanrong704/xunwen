@@ -1,6 +1,6 @@
 # 循文 P0 开发规格与验收基准
 
-> 文档状态：V3.1  
+> 文档状态：V3.2  
 > 生效日期：2026-11-30  
 > 适用范围：结课版 P0 的产品行为、技术契约、验收标准和发布边界  
 > 自研代码许可：Apache-2.0
@@ -1065,7 +1065,7 @@ score_norm = 1 - (s - min_s) / (max_s - min_s) otherwise
 ```
 
 8. 只有一个结果或所有 `s` 相同都由上式的分差为 0 分支得到 `score_norm=1.0`；没有结果时 `coverage_idf=0`、`score_norm=0`。
-9. 最终候选排序必须确定：先按 `coverage_idf` 降序，再按 `hits` 降序，再按 BM25 分升序，再按文档名 Unicode 升序，最后按页码升序。禁止依赖数据库返回顺序或文件遍历顺序。
+9. 最终候选排序必须确定：先按 `coverage_idf` 降序，再按 `hits` 降序，再按 BM25 分升序，再按文档名 `casefold()` 后的 Unicode 升序，最后按页码升序。SQLite `bm25()` 返回负值且越小越相关；若替换为正值 BM25 实现，必须先取负再进入该排序键。禁止依赖数据库返回顺序或文件遍历顺序。
 
 `STOPWORDS_FILE` 和 `TOKEN_RULES_FILE` 必须随源码提交，启动时校验存在且可解析；禁止运行时下载或依赖系统 locale。
 
@@ -1093,7 +1093,7 @@ else:
     state = none
 ```
 
-IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区的 ready chunks，不得跨 chunk 合并命中词。P0 默认 `SECTION_TITLE_IDF_WEIGHT=1.0` 时 `coverage_idf ∈ [0,1]`；若后续启用大于 1 的标题权重，值域上限相应为 `SECTION_TITLE_IDF_WEIGHT`。报告保留三位小数，门禁只与常量比较，不向用户展示为百分制。`hits` 有意包含仅命中 `section` 的词，但同一 token 只计一次。`score_norm` 只用于结果排序和 `citation.score` 展示，不参与 `kb/none` 判定。工作区没有任何 `ready` 文档或查询内容词为 0 时直接进入 `none`。是否配置生成模型不参与状态判定。
+IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区的 ready chunks，不得跨 chunk 合并命中词。P0 默认 `SECTION_TITLE_IDF_WEIGHT=1.0` 时 `coverage_idf ∈ [0,1]`；若后续启用大于 1 的标题权重，值域上限相应为 `SECTION_TITLE_IDF_WEIGHT`。报告保留三位小数，门禁只与常量比较，不向用户展示为百分制。`hits` 有意包含仅命中 `section` 的词，但同一 token 只计一次；因此两个仅出现在标题中的词即可满足 `RAG_MIN_HITS=2`，这是 P0 已知行为。`score_norm` 只用于结果排序和 `citation.score` 展示，不参与 `kb/none` 判定。工作区没有任何 `ready` 文档或查询内容词为 0 时直接进入 `none`。是否配置生成模型不参与状态判定。
 
 ### 8.10 生成上下文
 

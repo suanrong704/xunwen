@@ -282,7 +282,7 @@ class EvaluationTest(unittest.TestCase):
                 result = score_chunk(
                     query,
                     chunk["tokens"],
-                    set(),
+                    chunk["section"],
                     df,
                     chunk_count,
                     SECTION_TITLE_IDF_WEIGHT,

@@ -48,14 +48,15 @@ def score_chunk(
 
 def ranking_key(
     score: CoverageScore,
-    bm25_score: float,
+    bm25_order_score: float,
     document_name: str,
     page_no: int,
 ) -> tuple[float, int, float, str, int]:
+    """Ascending sort key. SQLite bm25() is already negative-is-better."""
     return (
         -score.coverage,
         -score.hits,
-        bm25_score,
+        bm25_order_score,
         document_name.casefold(),
         page_no,
     )
