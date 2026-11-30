@@ -57,6 +57,8 @@ class AuthTest(unittest.TestCase):
                 )
                 self.assertEqual(login.status_code, 200)
                 token = login.json()["token"]
+                payload = jwt.decode(token, options={"verify_signature": False})
+                self.assertEqual(set(payload), {"sub", "tenant_id", "exp"})
                 me = client.get(
                     "/api/auth/me",
                     headers={"Authorization": f"Bearer {token}"},
@@ -115,6 +117,16 @@ class AuthTest(unittest.TestCase):
                     headers={"Authorization": f"Bearer {expired}"},
                 )
                 self.assertEqual(expired_response.status_code, 401)
+
+    def test_password_max_length(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with TestClient(create_app(make_settings(tmp))) as client:
+                response = register(client, "long@example.com", "x" * 129)
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(
+                    response.json()["error"]["code"],
+                    "validation_error",
+                )
 
 
 if __name__ == "__main__":

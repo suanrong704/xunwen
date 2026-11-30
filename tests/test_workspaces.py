@@ -1,4 +1,5 @@
 import sys
+import sqlite3
 import tempfile
 import unittest
 from dataclasses import replace
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from backend.config import Settings
+from backend.db import connect
 from backend.main import create_app
 
 
@@ -77,6 +79,111 @@ class WorkspaceTest(unittest.TestCase):
                 )
                 self.assertEqual(response.status_code, 422)
                 self.assertEqual(response.json()["error"]["code"], "validation_error")
+
+    def test_delete_workspace_with_documents_cleans_db_and_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = make_settings(tmp)
+            with TestClient(create_app(settings)) as client:
+                headers = register_and_headers(client, "delete@example.com")
+                workspace = client.post(
+                    "/api/workspaces",
+                    headers=headers,
+                    json={"name": "待删除工作区", "scenario": "study"},
+                ).json()
+                workspace_id = workspace["id"]
+
+                project_root = Path(__file__).resolve().parents[1]
+                del project_root
+                file_dir = settings.data_dir / "files" / workspace_id
+                file_dir.mkdir(parents=True)
+                (file_dir / "doc.txt").write_text("test", encoding="utf-8")
+
+                conn = connect(settings.db_path)
+                try:
+                    user_id = conn.execute("SELECT id FROM users").fetchone()[0]
+                    document_id = "doc-delete"
+                    job_id = "job-delete"
+                    chunk_id = "chunk-delete"
+                    conn.execute(
+                        """
+                        INSERT INTO documents(
+                            id, workspace_id, filename, mime, size, path,
+                            status, page_count, err, created_at
+                        ) VALUES (?, ?, 'doc.txt', 'text/plain', 4, ?, 'ready', 1, NULL, ?)
+                        """,
+                        (
+                            document_id,
+                            workspace_id,
+                            f"{workspace_id}/{document_id}.txt",
+                            "2026-12-01T00:00:00Z",
+                        ),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO jobs(
+                            id, workspace_id, document_id, status, progress,
+                            err, created_at, started_at, finished_at
+                        ) VALUES (?, ?, ?, 'ready', 100, NULL, ?, ?, ?)
+                        """,
+                        (
+                            job_id,
+                            workspace_id,
+                            document_id,
+                            "2026-12-01T00:00:00Z",
+                            "2026-12-01T00:00:00Z",
+                            "2026-12-01T00:00:01Z",
+                        ),
+                    )
+                    cursor = conn.execute(
+                        """
+                        INSERT INTO chunks(
+                            id, document_id, workspace_id, seq, text, page_no,
+                            section, char_start, char_end, tokens
+                        ) VALUES (?, ?, ?, 1, 'test', 1, '', 0, 4, 1)
+                        """,
+                        (chunk_id, document_id, workspace_id),
+                    )
+                    conn.execute(
+                        "INSERT INTO chunks_fts(rowid, text_tokens) VALUES (?, ?)",
+                        (cursor.lastrowid, "test"),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO token_df(workspace_id, token, df, updated_at)
+                        VALUES (?, 'test', 1, ?)
+                        """,
+                        (workspace_id, "2026-12-01T00:00:00Z"),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+
+                response = client.delete(
+                    f"/api/workspaces/{workspace_id}",
+                    headers=headers,
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertFalse(file_dir.exists())
+
+                conn = sqlite3.connect(settings.db_path)
+                try:
+                    for table in ("documents", "jobs", "chunks", "token_df", "workspaces"):
+                        count = conn.execute(
+                            f"SELECT COUNT(*) FROM {table} WHERE workspace_id=?",
+                            (workspace_id,),
+                        ).fetchone()[0] if table != "workspaces" else conn.execute(
+                            "SELECT COUNT(*) FROM workspaces WHERE id=?",
+                            (workspace_id,),
+                        ).fetchone()[0]
+                        self.assertEqual(count, 0, table)
+                    self.assertEqual(
+                        conn.execute(
+                            "SELECT COUNT(*) FROM chunks_fts"
+                        ).fetchone()[0],
+                        0,
+                    )
+                finally:
+                    conn.close()
 
 
 if __name__ == "__main__":

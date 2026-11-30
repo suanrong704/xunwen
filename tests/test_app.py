@@ -64,6 +64,30 @@ class AppTest(unittest.TestCase):
                     },
                 )
 
+    def test_api_404_and_405_use_error_envelope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with TestClient(create_app(test_settings(tmp))) as client:
+                registered = client.post(
+                    "/api/auth/register",
+                    json={
+                        "email": "errors@example.com",
+                        "password": "password123",
+                    },
+                ).json()
+                headers = {
+                    "Authorization": f"Bearer {registered['token']}",
+                }
+                missing = client.get("/api/nope", headers=headers)
+                self.assertEqual(missing.status_code, 404)
+                self.assertEqual(missing.json()["error"]["code"], "not_found")
+
+                wrong_method = client.patch("/api/workspaces", headers=headers)
+                self.assertEqual(wrong_method.status_code, 405)
+                self.assertEqual(
+                    wrong_method.json()["error"]["code"],
+                    "method_not_allowed",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

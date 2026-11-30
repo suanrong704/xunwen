@@ -4,13 +4,16 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.auth import authenticate_api_request, resolve_jwt_secret
 from backend.config import Settings
 from backend.db import migrate
 from backend.dependencies import AppContext
 from backend.errors import ApiError, error_response, unauthorized
-from backend.routers import auth, workspaces
+from backend.routers import auth, documents, jobs, workspaces
+from backend.services.jobs import recover_interrupted_jobs
+from backend.services.parse_queue import ParseQueue, process_document_job
 from backend.static_routes import register_static_routes
 
 PUBLIC_API_PATHS = {
@@ -27,7 +30,10 @@ def _is_public_api_path(path: str) -> bool:
     )
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    parse_runner=None,
+) -> FastAPI:
     app_settings = settings or Settings.load()
 
     @asynccontextmanager
@@ -38,7 +44,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings=app_settings,
             jwt_secret=resolve_jwt_secret(app_settings),
         )
+        recover_interrupted_jobs(app_settings.db_path)
+        app.state.parse_queue = ParseQueue(
+            app_settings,
+            parse_runner or process_document_job,
+        )
+        app.state.parse_queue.start()
         yield
+        app.state.parse_queue.stop()
 
     app = FastAPI(title="循文", lifespan=lifespan)
 
@@ -50,6 +63,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def handle_validation(_request: Request, _exc: RequestValidationError):
         return error_response(
             ApiError(422, "validation_error", "请求参数不合法。")
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def handle_http_error(_request: Request, exc: StarletteHTTPException):
+        if exc.status_code == 404:
+            return error_response(ApiError(404, "not_found", "资源不存在。"))
+        if exc.status_code == 405:
+            return error_response(
+                ApiError(405, "method_not_allowed", "请求方法不受支持。")
+            )
+        return error_response(
+            ApiError(exc.status_code, "http_error", str(exc.detail))
         )
 
     @app.middleware("http")
@@ -65,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             request.state.current_user = authenticate_api_request(
                 request,
                 app.state.context.settings,
+                app.state.context.jwt_secret,
             )
         except ApiError:
             return error_response(unauthorized())
@@ -72,8 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     register_static_routes(app)
     app.include_router(auth.router)
+    app.include_router(documents.router)
+    app.include_router(jobs.router)
     app.include_router(workspaces.router)
     return app
-
-
-app = create_app()

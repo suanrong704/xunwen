@@ -97,7 +97,6 @@ def issue_jwt(
         {
             "sub": user_id,
             "tenant_id": tenant_id,
-            "iat": now,
             "exp": now + timedelta(hours=ttl_hours),
         },
         secret,
@@ -114,7 +113,11 @@ def decode_jwt(token: str, secret: bytes) -> dict:
     )
 
 
-def authenticate_api_request(request, settings: Settings) -> UserContext:
+def authenticate_api_request(
+    request,
+    settings: Settings,
+    jwt_secret: bytes,
+) -> UserContext:
     header = request.headers.get("Authorization", "")
     if not header.startswith("Bearer "):
         raise unauthorized()
@@ -122,7 +125,7 @@ def authenticate_api_request(request, settings: Settings) -> UserContext:
     if not token:
         raise unauthorized()
     try:
-        payload = decode_jwt(token, resolve_jwt_secret(settings))
+        payload = decode_jwt(token, jwt_secret)
     except jwt.PyJWTError:
         raise unauthorized() from None
 

@@ -1,6 +1,6 @@
 # 循文 P0 开发规格与验收基准
 
-> 文档状态：V3.4
+> 文档状态：V3.5
 > 生效日期：2026-11-30  
 > 适用范围：结课版 P0 的产品行为、技术契约、验收标准和发布边界  
 > 自研代码许可：Apache-2.0
@@ -882,6 +882,7 @@ GET /licenses.json
 | `forbidden` | 403 | 跨租户或跨工作区访问 |
 | `feature_disabled` | 403 | flag 关闭 |
 | `not_found` | 404 | 资源不存在 |
+| `method_not_allowed` | 405 | 请求方法不受支持 |
 | `share_not_found` | 404 | 分享过期、禁用或不存在 |
 | `email_exists` | 409 | 邮箱已注册 |
 | `invalid_file_type` | 422 | 类型不在白名单 |

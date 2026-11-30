@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import shutil
+import time
+
 from fastapi import APIRouter, Depends
 
 from backend.auth import UserContext, utc_now
-from backend.dependencies import get_current_user, get_db
+from backend.config import FILE_DELETE_RETRIES
+from backend.dependencies import AppContext, get_context, get_current_user, get_db
 from backend.errors import ApiError
 from backend.models import OkResponse, WorkspaceCreate, WorkspaceListItem, WorkspaceResponse
 from backend.services.ids import new_id
@@ -61,6 +65,7 @@ def create_workspace(
 def delete_workspace(
     workspace_id: str,
     user: UserContext = Depends(get_current_user),
+    context: AppContext = Depends(get_context),
     conn=Depends(get_db),
 ) -> OkResponse:
     row = conn.execute(
@@ -69,7 +74,43 @@ def delete_workspace(
     ).fetchone()
     if row is None:
         raise ApiError(404, "not_found", "资源不存在。")
+    workspace_dir = context.settings.data_dir / "files" / workspace_id
     with conn:
+        conn.execute(
+            """
+            DELETE FROM chunks_fts
+            WHERE rowid IN (
+                SELECT rowid FROM chunks WHERE workspace_id = ?
+            )
+            """,
+            (workspace_id,),
+        )
+        conn.execute("DELETE FROM chunks WHERE workspace_id = ?", (workspace_id,))
+        conn.execute("DELETE FROM jobs WHERE workspace_id = ?", (workspace_id,))
+        conn.execute(
+            "DELETE FROM documents WHERE workspace_id = ?",
+            (workspace_id,),
+        )
+        conn.execute("DELETE FROM token_df WHERE workspace_id = ?", (workspace_id,))
+
+        if workspace_dir.exists():
+            last_error = None
+            for attempt in range(FILE_DELETE_RETRIES):
+                try:
+                    shutil.rmtree(workspace_dir)
+                    last_error = None
+                    break
+                except OSError as exc:
+                    last_error = exc
+                    if attempt + 1 < FILE_DELETE_RETRIES:
+                        time.sleep(0.05 * (attempt + 1))
+            if last_error is not None:
+                raise ApiError(
+                    500,
+                    "internal_error",
+                    "工作区文件删除失败，请重试。",
+                )
+
         conn.execute(
             "DELETE FROM workspaces WHERE id = ? AND tenant_id = ?",
             (workspace_id, user.tenant_id),

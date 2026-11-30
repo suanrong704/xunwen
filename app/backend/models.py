@@ -7,7 +7,7 @@ from pydantic import BaseModel, EmailStr, Field
 
 class Credentials(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=8)
+    password: str = Field(min_length=8, max_length=128)
 
 
 class AuthResponse(BaseModel):
@@ -40,3 +40,30 @@ class WorkspaceListItem(WorkspaceResponse):
 
 class OkResponse(BaseModel):
     ok: bool = True
+
+
+class UploadResponse(BaseModel):
+    doc_id: str
+    job_id: str
+
+
+class DocumentListItem(BaseModel):
+    id: str
+    filename: str
+    status: str
+    page_count: int
+    size: int
+    created_at: str
+
+
+class JobStatusResponse(BaseModel):
+    status: str
+    progress: int
+    err: str | None
+
+
+class ChunkListItem(BaseModel):
+    seq: int
+    text: str
+    page_no: int
+    section: str | None
