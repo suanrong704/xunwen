@@ -6,7 +6,8 @@
 
 ## 当前状态
 
-M0 工程与评测基线正在建设。当前版本尚不能上传文档、检索或问答，不能作为完整产品使用。
+M0 工程与评测基线已完成，M1 尚未开始。当前版本没有可用的认证、上传、检索或问答 API，
+不能作为完整产品使用。
 
 ## 规格来源
 
@@ -14,6 +15,8 @@ M0 工程与评测基线正在建设。当前版本尚不能上传文档、检�
 - 开发流程与质量门禁：[`docs/spec/OPC开发流程.md`](docs/spec/OPC开发流程.md)
 - M0 实施计划：[`docs/superpowers/plans/2026-11-29-m0-foundation.md`](docs/superpowers/plans/2026-11-29-m0-foundation.md)
 - 当前特性状态：[`docs/features/xunwen-p0/README.md`](docs/features/xunwen-p0/README.md)
+- M0 门禁报告：[`docs/reports/m0-gate.md`](docs/reports/m0-gate.md)
+- 冻结评测记录：[`evaluation/freeze.md`](evaluation/freeze.md)
 
 `docs/showcase/` 中的两份 Word 仅用于结课展示，不约束实现。
 
