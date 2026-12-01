@@ -26,6 +26,7 @@
 | 019 | 确定性候选排序；P0 暂不启用节标题权重 | Accepted | 2026-11-30 |
 | 020 | M1 应用工厂、单 worker 与固定健康/worker 契约 | Accepted | 2026-12-01 |
 | 021 | JWT 仅覆盖 `/api/*`，tenant claim 只作一致性断言 | Accepted | 2026-12-01 |
+| 022 | `/evidence` 为长期非流式证据接口；复用一个 EvidenceService、citation DTO 与 chunk 详情 | Accepted | 2026-12-01 |
 
 ## Creating a New ADR
 

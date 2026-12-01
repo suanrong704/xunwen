@@ -1,6 +1,6 @@
 # 循文 P0 开发规格与验收基准
 
-> 文档状态：V3.5
+> 文档状态：V3.6
 > 生效日期：2026-11-30  
 > 适用范围：结课版 P0 的产品行为、技术契约、验收标准和发布边界  
 > 自研代码许可：Apache-2.0
@@ -233,6 +233,7 @@
 | ADR-019 | P0 节标题权重暂设为 `1.0`；最终排序按 IDF 覆盖率、hits、BM25、文档名、页码确定性决胜 | 标题字段尚未真实落地，1.5 代理权重无净收益且会改变负样本上限；并列不能依赖文件系统顺序 | 依赖 `Path.iterdir()` 顺序、浮点并列随机取首项或在无 section 数据时强行加权 |
 | ADR-020 | M1 使用应用工厂、单 worker 线程和单解析子进程；健康检查与 worker 输入使用固定 JSON 契约 | 保证测试可注入临时配置，并让串行队列和子进程边界可独立验证 | 在 import 时绑定生产数据库、全局启动匿名线程或拼接命令字符串传参 |
 | ADR-021 | JWT 中间件只作用于 `/api/*`；`tenant_id` claim 仅作一致性断言，真实租户从数据库用户记录读取 | 防止静态页面被误拦截，也防止伪造 claim 直接成为授权来源 | 用 JWT claim 直接过滤租户数据，或让首页/health/static/vendor 依赖 Bearer |
+| ADR-022 | M2 `/evidence` 是长期保留的非流式证据接口；M3 `/chat` 复用同一个 `EvidenceService` 与 citation DTO，完整原文按 `chunk_id` 单独获取 | 无模型证据闭环可独立测试，M3 不需要复制检索、三态或持久化逻辑；citation 事件保持小载荷 | 把 `/evidence` 当作临时死接口，在 `/chat` 中重写检索/状态逻辑，或把完整 chunk 正文嵌入 citation 事件 |
 
 ### 4.2 运行模型
 
@@ -711,6 +712,53 @@ Content-Type: text/event-stream
 
 `top_k` 范围为 1–`MAX_TOP_K`。工作区仍有文档处于 `pending`、`parsing` 或 `chunking` 时允许提问，但只能检索已就绪文档；响应中不放未完成文档。
 
+M2 无模型证据入口：
+
+```text
+POST /api/workspaces/{wid}/evidence
+Content-Type: application/json
+body: {"question":"...","top_k":8}
+200:
+{
+  "message_id": "...",
+  "state": "kb|none",
+  "citations": [
+    {
+      "n": 1,
+      "chunk_id": "...",
+      "doc": "制度.pdf",
+      "page": 3,
+      "section": "第二章 考勤",
+      "quote": "...",
+      "score": 0.62
+    }
+  ]
+}
+```
+
+`/evidence` 在 M3 后继续保留，用于无模型演示、自动验收和 API 调用；M3 的 `/chat` 必须复用同一
+`EvidenceService` 和 citation DTO，不得复制检索或三态判定。`top_k` 范围和 ready-only 规则与
+`/chat` 相同；M2 最多返回 `min(PROMPT_TOP_N, top_k)` 个 citation，`state=none` 时 citations 为空。
+
+完整 chunk 详情：
+
+```text
+GET /api/chunks/{chunk_id}
+200:
+{
+  "chunk_id": "...",
+  "document_id": "...",
+  "doc": "制度.pdf",
+  "page": 3,
+  "section": "第二章 考勤",
+  "char_start": 120,
+  "char_end": 480,
+  "text": "完整 chunk 原文"
+}
+```
+
+该端点只允许当前租户访问，且只返回 ready 文档中的 chunk。
+
 事件类型：
 
 | event | data |
@@ -731,6 +779,11 @@ Content-Type: text/event-stream
 5. 同一条回答只允许一种证据来源，禁止混用 `[n]` 和网络编号。
 6. 服务端只保留已发 `citation` 范围内的 `[n]`；越界标记直接剥离。
 7. 引用 `quote` 最长 `CITATION_QUOTE_MAX_CHARS` 个字符。
+
+`quote` 是 `chunk.text` 的确定性展示窗口，最多 `CITATION_QUOTE_MAX_CHARS` 个字符；优先从查询
+token 在原文中最早出现的位置向前保留上下文，找不到原文位置时从 `chunk.text` 开头截取。
+`quote` 不参与 AC-22 关键词门禁；门禁只读取 `chunks.text` 全文。完整正文由
+`GET /api/chunks/{chunk_id}` 获取，不嵌入 citation 事件。
 
 服务端最多发送 `min(PROMPT_TOP_N, top_k)` 条 `citation`；`web` 状态最多发送同样数量的 `web_source`。其余候选项不进入事件流，也不进入提示词。
 
@@ -1324,8 +1377,8 @@ IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区�
 
 - 使用一份内容只在第 7 页出现的固定 PDF。
 - 提出对应问题，首个 citation 的 `page` 为 7。
-- citation 的 quote 能在解析结果中定位到对应字符区间。
-- 点击或按 chunk id 查询可获得同一原文。
+- citation 的 `chunk_id` 可查询完整原文，返回的 `char_start`、`char_end` 与 quote 可定位到同一 chunk。
+- 关键词门禁读取完整 `chunks.text`，不读取截断后的 quote。
 
 **AC-06 扫描件边界**
 
