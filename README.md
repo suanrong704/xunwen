@@ -6,8 +6,9 @@
 
 ## 当前状态
 
-M0 工程基线和 M1 核心闭环已完成，M2 尚未开始。M1 已支持注册登录、租户隔离、
-工作区、七种格式上传、串行解析、页内切片、FTS5/IDF 检索和冻结 12 题预检。
+M0 工程基线、M1 核心闭环和 M2 无模型证据闭环已完成，M3 尚未开始。当前版本已支持
+注册登录、租户隔离、工作区、七种格式上传、串行解析、页内切片、FTS5/IDF 检索、
+citation 事件、完整原文详情和三栏证据界面。
 
 当前版本仍不是完整 P0：对话生成、SSE、引用面板、分享、API Token、摘要和其他
 后续能力尚未实现。
@@ -22,6 +23,7 @@ M0 工程基线和 M1 核心闭环已完成，M2 尚未开始。M1 已支持注�
 - M1 门禁报告：[`docs/reports/m1-gate.md`](docs/reports/m1-gate.md)
 - M1 预检：[`evaluation/precheck.md`](evaluation/precheck.md)
 - 45 题观测报告：[`evaluation/report.md`](evaluation/report.md)
+- M2 门禁报告：[`docs/reports/m2-gate.md`](docs/reports/m2-gate.md)
 - 冻结评测记录：[`evaluation/freeze.md`](evaluation/freeze.md)
 
 `docs/showcase/` 中的两份 Word 仅用于结课展示，不约束实现。

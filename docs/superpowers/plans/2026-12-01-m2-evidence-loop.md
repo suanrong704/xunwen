@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
 > (recommended) or superpowers:executing-plans to implement this plan task-by-task.
-> Steps use checkbox (`- [ ]`) syntax for tracking.
+> Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 完成无模型证据闭环：统一 citation 事件契约、持久化消息与引用、提供原文详情 API、
 实现可点击的三栏证据界面，并以真实 citation 契约重跑 45 题，达到 M2/G3 门限。
@@ -392,7 +392,7 @@ git commit -m "feat(FR-06): add evidence bridge and chunk detail"
 - Consumes: `/api/auth/*`, `/api/workspaces`, upload/job APIs and `/evidence`.
 - Produces: left workspace/document rail, center question/result rail, right exact-evidence rail.
 
-- [ ] **Step 1: Write failing asset contract tests**
+- [x] **Step 1: Write failing asset contract tests**
 
 Test the served home page contains these stable IDs:
 
@@ -412,7 +412,7 @@ Test `/i18n/zh.json` is public, parses as JSON and contains keys used by `app.js
 Test `app.js` source contains no `innerHTML`; this is a security regression assertion,
 not a replacement for browser behavior testing.
 
-- [ ] **Step 2: Run and verify failure**
+- [x] **Step 2: Run and verify failure**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_frontend_assets.py -v
@@ -420,7 +420,7 @@ app\.venv\Scripts\python.exe -m unittest tests\test_frontend_assets.py -v
 
 Expected: FAIL on missing IDs/i18n.
 
-- [ ] **Step 3: Implement the three-column shell**
+- [x] **Step 3: Implement the three-column shell**
 
 Left rail:
 
@@ -441,12 +441,12 @@ Right rail:
 - selecting a chip fetches `/api/chunks/{chunk_id}`;
 - highlighed chunk offsets are shown as `char_start–char_end`.
 
-- [ ] **Step 4: Enforce safe rendering**
+- [x] **Step 4: Enforce safe rendering**
 
 All values use `textContent` or `replaceChildren()` with text nodes.
 No template string is assigned to `innerHTML`.
 
-- [ ] **Step 5: Run asset tests and manual browser check**
+- [x] **Step 5: Run asset tests and manual browser check**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_frontend_assets.py tests\test_evidence_api.py -v
@@ -460,7 +460,7 @@ Manual:
 4. Click the citation chip.
 5. Confirm the right panel shows `page 7`, chapter and full chunk text.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git add app/web/index.html app/web/app.js app/web/style.css app/backend/static_routes.py web/i18n tests/test_frontend_assets.py
@@ -481,7 +481,7 @@ git commit -m "feat(FR-06): add exact-evidence workspace UI"
 - Consumes: `citation_event()` and full `SearchCandidate.text`.
 - Produces: report citations using the same DTO as API/SSE; keyword gate always uses full text.
 
-- [ ] **Step 1: Write failing evaluation assertions**
+- [x] **Step 1: Write failing evaluation assertions**
 
 Add tests that evaluate one known KB case and assert:
 
@@ -491,7 +491,7 @@ self.assertLessEqual(len(citation["quote"]), CITATION_QUOTE_MAX_CHARS)
 self.assertTrue(chunk_has_keyword)
 ```
 
-- [ ] **Step 2: Run and verify failure**
+- [x] **Step 2: Run and verify failure**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_eval_tool.py -v
@@ -499,13 +499,13 @@ app\.venv\Scripts\python.exe -m unittest tests\test_eval_tool.py -v
 
 Expected: FAIL while the tool still builds ad-hoc quote/citation values.
 
-- [ ] **Step 3: Replace report citation construction**
+- [x] **Step 3: Replace report citation construction**
 
 Use `citation_event()` for first citation and all top-N citation data.
 Keep `candidate.text` available internally for `chunk_has_keyword`.
 Do not use `quote` to decide keyword success.
 
-- [ ] **Step 4: Immediately run the full frozen set**
+- [x] **Step 4: Immediately run the full frozen set**
 
 ```powershell
 app\.venv\Scripts\python.exe tools\run_eval.py
@@ -527,7 +527,7 @@ the CHG-gated DOCX experiment. The final `>=0.95` gate is evaluated at C4/C5.
 If `negative_max` reaches or exceeds `0.40`, stop and create a `CHG` before changing
 chunk, section, tokenization, SQL or thresholds.
 
-- [ ] **Step 5: Run tests and commit**
+- [x] **Step 5: Run tests and commit**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_eval_tool.py -v
@@ -547,7 +547,7 @@ git commit -m "test(AC-22): evaluate canonical citation events"
 - Consumes: frozen study corpus, real parser/chunker/index/search stack.
 - Produces: fixed diagnosis of the only non-DOCX first-citation miss.
 
-- [ ] **Step 1: Codify the diagnosis**
+- [x] **Step 1: Codify the diagnosis**
 
 Create a test that ingests the frozen study corpus through `_ingest_corpus()` and asserts:
 
@@ -572,7 +572,7 @@ self.assertEqual(candidates[0].document_name, "课程大纲.pdf")
 Also assert the XLSX candidate is within `PROMPT_TOP_N`, so retrieval hit is already true;
 only the first citation ordering differs.
 
-- [ ] **Step 2: Record the explicit options**
+- [x] **Step 2: Record the explicit options**
 
 `m2-study06-diagnosis.md` must compare:
 
@@ -588,7 +588,7 @@ Choose option 1 for the M2 implementation baseline. If Task 7 does not raise
 first-citation accuracy to `>=0.95`, M2 stops and requires a new retrieval `CHG`; no silent
 ranking change is allowed.
 
-- [ ] **Step 3: Run diagnosis test**
+- [x] **Step 3: Run diagnosis test**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_study06_diagnosis.py -v
@@ -596,7 +596,7 @@ app\.venv\Scripts\python.exe -m unittest tests\test_study06_diagnosis.py -v
 
 Expected: PASS and output/record documents the exact tie.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```powershell
 git add tests/test_study06_diagnosis.py docs/reports/m2-study06-diagnosis.md
@@ -623,7 +623,7 @@ git commit -m "docs(AC-22): diagnose study-06 citation tie"
 - DOCX ingestion/evaluation call with `merge_short_sections=True`; PDFs and other formats
   keep `False`.
 
-- [ ] **Step 1: Record the baseline and write the CHG**
+- [x] **Step 1: Record the baseline and write the CHG**
 
 The CHG must state:
 
@@ -634,7 +634,7 @@ The CHG must state:
 - Merged `section` is the two section names joined by `；`.
 - The experiment is rejected unless the next full 45-case run passes all M2/G3 gates.
 
-- [ ] **Step 2: Write failing merge tests**
+- [x] **Step 2: Write failing merge tests**
 
 ```python
 def test_docx_short_sections_merge_when_enabled(self):
@@ -659,7 +659,7 @@ def test_docx_short_sections_merge_when_enabled(self):
 
 Add another test asserting default `build_chunks(parsed)` keeps two chunks.
 
-- [ ] **Step 3: Run and verify failure**
+- [x] **Step 3: Run and verify failure**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_docx_chunk_merge.py -v
@@ -667,7 +667,7 @@ app\.venv\Scripts\python.exe -m unittest tests\test_docx_chunk_merge.py -v
 
 Expected: FAIL because `merge_short_sections` is not supported.
 
-- [ ] **Step 4: Implement the scoped merge**
+- [x] **Step 4: Implement the scoped merge**
 
 Keep existing page/section grouping unchanged. After ordinary chunks are built, merge only
 adjacent chunks satisfying the exact CHG rule. Never cross page boundaries. Never merge a
@@ -675,13 +675,13 @@ table exceeding `CHUNK_MAX_CHARS`.
 
 Set `tokens=len(jieba.lcut_for_search(merged_text))`.
 
-- [ ] **Step 5: Propagate the DOCX flag**
+- [x] **Step 5: Propagate the DOCX flag**
 
 In `parse_queue.process_document_job`, derive extension from `documents.path` and pass
 `merge_short_sections=(extension == "docx")`.
 In `tools/run_eval.py`, pass the same flag from the corpus file suffix.
 
-- [ ] **Step 6: Immediately rerun all 45 cases**
+- [x] **Step 6: Immediately rerun all 45 cases**
 
 ```powershell
 app\.venv\Scripts\python.exe tools\run_eval.py
@@ -700,7 +700,7 @@ negative_max < 0.40
 If any condition fails, mark CHG-10 rejected, revert the behavioral code and retain the
 failed report as evidence. Do not tune thresholds to rescue the experiment.
 
-- [ ] **Step 7: Run tests and commit**
+- [x] **Step 7: Run tests and commit**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_docx_chunk_merge.py tests\test_chunker.py tests\test_eval_tool.py -v
@@ -721,7 +721,7 @@ git commit -m "feat(FR-04): evaluate DOCX short-section merge"
 - Consumes: all workspace-owned tables.
 - Produces: deletion with no orphan rows, preserving current DB-first/file-cleanup semantics.
 
-- [ ] **Step 1: Extend the failing deletion test**
+- [x] **Step 1: Extend the failing deletion test**
 
 Before deletion, insert:
 
@@ -735,7 +735,7 @@ Before deletion, insert:
 
 After deletion assert each workspace-scoped table has zero rows and `workspaces` itself is gone.
 
-- [ ] **Step 2: Run and verify failure**
+- [x] **Step 2: Run and verify failure**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests.test_workspaces.WorkspaceTest.test_delete_workspace_with_documents_cleans_db_and_files -v
@@ -743,7 +743,7 @@ app\.venv\Scripts\python.exe -m unittest tests.test_workspaces.WorkspaceTest.tes
 
 Expected: FAIL on foreign-key protection for at least one evidence table.
 
-- [ ] **Step 3: Implement ordered deletion**
+- [x] **Step 3: Implement ordered deletion**
 
 Inside one transaction delete, in order:
 
@@ -765,7 +765,7 @@ workspaces
 
 Keep file cleanup after commit.
 
-- [ ] **Step 4: Run tests and commit**
+- [x] **Step 4: Run tests and commit**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_workspaces.py -v
@@ -780,7 +780,7 @@ git commit -m "fix(AC-19): delete evidence tables with workspaces"
 **Files:**
 - Create: `tests/test_m2_formats.py`
 
-- [ ] **Step 1: Upload each fixture through the real HTTP API**
+- [x] **Step 1: Upload each fixture through the real HTTP API**
 
 Upload one file each:
 
@@ -806,7 +806,7 @@ other formats = 1
 Fetch chunks for each document and assert at least one chunk and that no chunk crosses
 document page count.
 
-- [ ] **Step 2: Run and commit**
+- [x] **Step 2: Run and commit**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_m2_formats.py -v
@@ -827,7 +827,7 @@ git commit -m "test(AC-04): verify all M2 formats end to end"
 - Consumes: all M2 tasks and reports.
 - Produces: reproducible M2 evidence and updated milestone status.
 
-- [ ] **Step 1: Run all tests**
+- [x] **Step 1: Run all tests**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest discover -s tests -v
@@ -836,7 +836,7 @@ app\.venv\Scripts\python.exe -m unittest tools\validate_fixtures.py tools\valida
 
 Expected: all PASS.
 
-- [ ] **Step 2: Run final full evaluation**
+- [x] **Step 2: Run final full evaluation**
 
 ```powershell
 app\.venv\Scripts\python.exe tools\run_eval.py
@@ -854,12 +854,12 @@ Record:
 - seven-format E2E result;
 - test counts.
 
-- [ ] **Step 3: Write `m2-gate.md`**
+- [x] **Step 3: Write `m2-gate.md`**
 
 Record exact commit, commands, counts, AC-04/05/19/22 evidence, CHG-10 outcome,
 the `/evidence` lifecycle decision, residual risks and exact unmerged items.
 
-- [ ] **Step 4: Update status only after all gates pass**
+- [x] **Step 4: Update status only after all gates pass**
 
 README and feature track use:
 
@@ -869,7 +869,7 @@ M2 complete, M3 not started
 
 Do not claim full P0 completion.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add docs/reports/m2-gate.md README.md docs/features/xunwen-p0/README.md
