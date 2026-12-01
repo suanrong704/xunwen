@@ -1005,7 +1005,7 @@ GET /licenses.json
 1. 先按标题形成结构块。
 2. 块内按 `。！？\n` 聚合句子，目标长度在 `CHUNK_MIN_CHARS` 与 `CHUNK_MAX_CHARS` 之间。
 3. 相邻块重叠 `CHUNK_OVERLAP_CHARS`，重叠点必须位于句子边界。
-4. 表格整块保留；超过 `TABLE_CHUNK_MAX_CHARS` 按完整行组切分。
+4. 表格整块保留；不超过 `CHUNK_MAX_CHARS` 的表格可与同页同节的相邻文本聚合，使一条 chunk 同时包含正文和完整表格；超过 `CHUNK_MAX_CHARS` 的表格独立成块，超过 `TABLE_CHUNK_MAX_CHARS` 时按完整行组切分。
 5. 每块写入 `page_no`、`section`、`char_start`、`char_end` 和 `tokens`。
 6. `tokens` 为 `jieba.lcut_for_search(text)` 的词数。
 7. 页码是 chunk 的硬边界，任何 chunk 不得跨页。同一页面内可将同节句子聚合到目标长度，但不得为了达到 `CHUNK_MIN_CHARS` 跨节合并。

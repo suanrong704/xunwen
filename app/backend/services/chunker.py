@@ -228,8 +228,17 @@ def build_chunks(parsed: ParsedDocument) -> list[ChunkDraft]:
             flush_text()
             text_page, text_section = key
         if block.kind == "table":
-            flush_text()
-            chunks.extend(_table_chunks(parsed, block))
+            if len(block.text) <= CHUNK_MAX_CHARS:
+                text_segments.append(
+                    _Segment(
+                        char_start=block.char_start,
+                        char_end=block.char_end,
+                        text=block.text,
+                    )
+                )
+            else:
+                flush_text()
+                chunks.extend(_table_chunks(parsed, block))
         else:
             text_segments.extend(_text_segments(block))
     flush_text()

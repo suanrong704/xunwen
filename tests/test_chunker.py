@@ -122,6 +122,36 @@ class ChunkerTest(unittest.TestCase):
                 )
             )
 
+    def test_small_table_joins_same_section_text(self):
+        builder = ParsedBuilder()
+        builder.heading("评分", 1)
+        builder.text(repeated_sentences("评分规则", 10), 1, "评分")
+        builder.table(
+            [
+                ["考核项", "权重"],
+                ["实验报告", "30%"],
+            ],
+            1,
+            "评分",
+        )
+        parsed = builder.finish(1, [])
+
+        chunks = build_chunks(parsed)
+        table_chunks = [
+            chunk for chunk in chunks if "| 考核项 | 权重 |" in chunk.text
+        ]
+
+        self.assertEqual(len(table_chunks), 1)
+        self.assertIn("评分规则第00句", table_chunks[0].text)
+        self.assertIn("| 实验报告 | 30% |", table_chunks[0].text)
+        self.assertLessEqual(len(table_chunks[0].text), CHUNK_MAX_CHARS)
+        self.assertEqual(
+            parsed.markdown[
+                table_chunks[0].char_start : table_chunks[0].char_end
+            ],
+            table_chunks[0].text,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
