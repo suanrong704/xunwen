@@ -6,8 +6,11 @@
 
 ## 当前状态
 
-M0 工程与评测基线已完成，M1 尚未开始。当前版本没有可用的认证、上传、检索或问答 API，
-不能作为完整产品使用。
+M0 工程基线和 M1 核心闭环已完成，M2 尚未开始。M1 已支持注册登录、租户隔离、
+工作区、七种格式上传、串行解析、页内切片、FTS5/IDF 检索和冻结 12 题预检。
+
+当前版本仍不是完整 P0：对话生成、SSE、引用面板、分享、API Token、摘要和其他
+后续能力尚未实现。
 
 ## 规格来源
 
@@ -16,6 +19,9 @@ M0 工程与评测基线已完成，M1 尚未开始。当前版本没有可用�
 - M0 实施计划：[`docs/superpowers/plans/2026-11-29-m0-foundation.md`](docs/superpowers/plans/2026-11-29-m0-foundation.md)
 - 当前特性状态：[`docs/features/xunwen-p0/README.md`](docs/features/xunwen-p0/README.md)
 - M0 门禁报告：[`docs/reports/m0-gate.md`](docs/reports/m0-gate.md)
+- M1 门禁报告：[`docs/reports/m1-gate.md`](docs/reports/m1-gate.md)
+- M1 预检：[`evaluation/precheck.md`](evaluation/precheck.md)
+- 45 题观测报告：[`evaluation/report.md`](evaluation/report.md)
 - 冻结评测记录：[`evaluation/freeze.md`](evaluation/freeze.md)
 
 `docs/showcase/` 中的两份 Word 仅用于结课展示，不约束实现。
@@ -33,6 +39,8 @@ M0 工程与评测基线已完成，M1 尚未开始。当前版本没有可用�
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest discover -s tests -v
+app\.venv\Scripts\python.exe -m unittest tools\validate_fixtures.py tools\validate_corpus.py tools\validate_evaluation.py -v
+app\.venv\Scripts\python.exe tools\run_eval.py
 ```
 
 ## 源码与许可

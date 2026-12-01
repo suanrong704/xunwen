@@ -1,6 +1,6 @@
 # M1 Retrieval Evaluation
 
-**Generated at:** 2026-12-01T10:50:28Z
+**Generated at:** 2026-12-01T10:51:58Z
 **Subset:** false
 **Gate:** false
 **Threshold:** `RAG_COVERAGE_IDF_MIN=0.4`
