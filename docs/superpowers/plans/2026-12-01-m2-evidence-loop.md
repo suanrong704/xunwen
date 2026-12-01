@@ -40,9 +40,11 @@
 
 - **C1:** Task 1–2，contract、CitationEvent 与 quote 纯函数落地。
 - **C2:** Task 3–4，evidence API、消息/引用持久化、chunk 详情和右侧面板。
-- **C3:** Task 5，citation 口径接入评测并立即重跑 45 题。
-- **C4:** Task 6，DOCX 短节 CHG 实验与即时 45 题复核。
-- **C5:** Task 7–8，AC-19 清理、全部测试、M2 gate 报告。
+- **C3:** Task 5，citation 口径接入评测并立即重跑 45 题；只门禁
+  `hit>=90%`、`none=100%`、`negative_max<0.40`，首位页如实观测。
+- **C3.5:** Task 6，`study-06` 首位引用诊断并记录接受或 CHG 结论。
+- **C4:** Task 7，DOCX 短节 CHG 实验与即时 45 题复核；首位页 `>=0.95` 在此判定。
+- **C5:** Task 8–10，AC-19 清理、七格式 E2E、全部测试和 M2 gate 报告。
 
 每个 checkpoint 停下汇报。只有 C5 通过后，README 才能标记 “M2 complete”。
 
@@ -167,7 +169,9 @@ quote 不参与 AC-22 关键词门禁；门禁只读取 chunks.text 全文。
 
 `CHG-20261201-09` records the new bridge endpoint and quote semantics.
 ADR-0022 records that M2 and M3 share one citation DTO and that full text is fetched by
-`chunk_id`, not embedded in the citation event.
+`chunk_id`, not embedded in the citation event. It also fixes the lifecycle: `/evidence`
+remains a supported non-streaming endpoint after M3; `/chat` must reuse the same
+`EvidenceService` and citation DTO rather than duplicate retrieval or persistence.
 
 - [ ] **Step 5: Verify docs and commit**
 
@@ -507,15 +511,18 @@ Do not use `quote` to decide keyword success.
 app\.venv\Scripts\python.exe tools\run_eval.py
 ```
 
-M2/G3 acceptance:
+C3 baseline acceptance:
 
 ```text
 answer hit rate >= 0.90
 negative none rate == 1.00
-first citation target accuracy >= 0.95
 overall state accuracy >= 0.93
 negative_max < RAG_COVERAGE_IDF_MIN
 ```
+
+First-citation accuracy is recorded as an observation at C3. At this point it may remain
+`0.933`; `study-06` is an exact-coverage tie resolved by BM25, while `study-08` requires
+the CHG-gated DOCX experiment. The final `>=0.95` gate is evaluated at C4/C5.
 
 If `negative_max` reaches or exceeds `0.40`, stop and create a `CHG` before changing
 chunk, section, tokenization, SQL or thresholds.
@@ -530,7 +537,75 @@ git commit -m "test(AC-22): evaluate canonical citation events"
 
 ---
 
-## Task 6: CHG-gated DOCX short-section merge
+## Task 6: Diagnose and record study-06 first-citation tie
+
+**Files:**
+- Create: `tests/test_study06_diagnosis.py`
+- Create: `docs/reports/m2-study06-diagnosis.md`
+
+**Interfaces:**
+- Consumes: frozen study corpus, real parser/chunker/index/search stack.
+- Produces: fixed diagnosis of the only non-DOCX first-citation miss.
+
+- [ ] **Step 1: Codify the diagnosis**
+
+Create a test that ingests the frozen study corpus through `_ingest_corpus()` and asserts:
+
+```python
+candidates = search(conn, "eval-study", question, DEFAULT_TOP_K)
+pdf = next(
+    item
+    for item in candidates
+    if item.document_name == "课程大纲.pdf" and item.page_no == 3
+)
+xlsx = next(
+    item
+    for item in candidates
+    if item.document_name == "成绩构成.xlsx" and item.page_no == 1
+)
+self.assertAlmostEqual(pdf.coverage_idf, xlsx.coverage_idf)
+self.assertEqual(pdf.hits, xlsx.hits)
+self.assertLess(pdf.bm25_score, xlsx.bm25_score)
+self.assertEqual(candidates[0].document_name, "课程大纲.pdf")
+```
+
+Also assert the XLSX candidate is within `PROMPT_TOP_N`, so retrieval hit is already true;
+only the first citation ordering differs.
+
+- [ ] **Step 2: Record the explicit options**
+
+`m2-study06-diagnosis.md` must compare:
+
+1. No retrieval change: accept 29/30 after DOCX repair if `study-08` becomes a hit.
+2. Change BM25 tie ordering: rejected because it conflicts with ADR-019 and has no
+   product-neutral basis.
+3. Add XLSX sheet names to FTS: rejected because the question terms already occur in table
+   text, the tied PDF is genuine evidence, and adding section tokens changes the calibrated
+   `token_df`/negative boundary.
+4. Change frozen questions/targets: rejected unless a separate corpus `CHG` is approved.
+
+Choose option 1 for the M2 implementation baseline. If Task 7 does not raise
+first-citation accuracy to `>=0.95`, M2 stops and requires a new retrieval `CHG`; no silent
+ranking change is allowed.
+
+- [ ] **Step 3: Run diagnosis test**
+
+```powershell
+app\.venv\Scripts\python.exe -m unittest tests\test_study06_diagnosis.py -v
+```
+
+Expected: PASS and output/record documents the exact tie.
+
+- [ ] **Step 4: Commit**
+
+```powershell
+git add tests/test_study06_diagnosis.py docs/reports/m2-study06-diagnosis.md
+git commit -m "docs(AC-22): diagnose study-06 citation tie"
+```
+
+---
+
+## Task 7: CHG-gated DOCX short-section merge
 
 **Files:**
 - Create: `docs/changes/CHG-20261201-10.md`
@@ -635,11 +710,12 @@ git commit -m "feat(FR-04): evaluate DOCX short-section merge"
 
 ---
 
-## Task 7: AC-19 workspace deletion across evidence tables
+## Task 8: AC-19 deletion across evidence tables
 
 **Files:**
 - Modify: `app/backend/routers/workspaces.py`
 - Modify: `tests/test_workspaces.py`
+- Create: `tests/test_m2_formats.py`
 
 **Interfaces:**
 - Consumes: all workspace-owned tables.
@@ -699,7 +775,48 @@ git commit -m "fix(AC-19): delete evidence tables with workspaces"
 
 ---
 
-## Task 8: M2 gate and status
+## Task 9: Seven-format ready E2E
+
+**Files:**
+- Create: `tests/test_m2_formats.py`
+
+- [ ] **Step 1: Upload each fixture through the real HTTP API**
+
+Upload one file each:
+
+```text
+page7.pdf
+policy.docx
+jobs.xlsx
+notes.csv
+deck.pptx
+plain.txt
+notes.md
+```
+
+Poll every job to a terminal state and assert every job/document is `ready`.
+Assert `page_count`:
+
+```text
+page7.pdf = 8
+deck.pptx = 3
+other formats = 1
+```
+
+Fetch chunks for each document and assert at least one chunk and that no chunk crosses
+document page count.
+
+- [ ] **Step 2: Run and commit**
+
+```powershell
+app\.venv\Scripts\python.exe -m unittest tests\test_m2_formats.py -v
+git add tests/test_m2_formats.py
+git commit -m "test(AC-04): verify all M2 formats end to end"
+```
+
+---
+
+## Task 10: M2 gate and status
 
 **Files:**
 - Create: `docs/reports/m2-gate.md`
@@ -733,12 +850,14 @@ Record:
 - state accuracy;
 - answer minimum / negative maximum;
 - DOCX state after CHG-10;
+- study-06 tie decision and residual first-citation risk;
+- seven-format E2E result;
 - test counts.
 
 - [ ] **Step 3: Write `m2-gate.md`**
 
 Record exact commit, commands, counts, AC-04/05/19/22 evidence, CHG-10 outcome,
-residual risks and exact unmerged items.
+the `/evidence` lifecycle decision, residual risks and exact unmerged items.
 
 - [ ] **Step 4: Update status only after all gates pass**
 
@@ -771,3 +890,5 @@ git commit -m "docs(M2): record evidence-loop gate"
 - **DOCX issue:** CHG-10 is a gated experiment, never a silent chunking change.
 - **Type consistency:** `CitationEvent`, `quote_window()`, `citation_event()` and
   `build_chunks(parsed, merge_short_sections=False)` are named consistently across tasks.
+- **Gate ordering:** C3 records the 0.933 page observation without blocking; C3.5 fixes the
+  study-06 diagnosis; C4 alone evaluates the 0.95 page gate after CHG-10.
