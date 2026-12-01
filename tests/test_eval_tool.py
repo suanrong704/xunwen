@@ -61,6 +61,10 @@ class EvaluationToolTest(unittest.TestCase):
         self.assertEqual(len(rows), 45)
         self.assertIn("**Subset:** false", report)
         self.assertIn("**Gate:** false", report)
+        self.assertIn("M2 five-condition gate passed", report)
+        self.assertIn("M1 full-run compatibility", report)
+        self.assertIn("All answerable citations", report)
+        self.assertIn("Knowledge-base-only citations", report)
 
     def test_precheck_mode_writes_12_rows_and_citation_observation(self):
         ids = ",".join(case["id"] for case in self.precheck)

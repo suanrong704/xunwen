@@ -316,6 +316,7 @@ def _targets_text(targets: tuple[tuple[str, int], ...]) -> str:
 def _metrics(rows: list[EvalRow]) -> dict[str, float | int]:
     answerable = [row for row in rows if row.answerable]
     negatives = [row for row in rows if not row.answerable]
+    kb_answerable = [row for row in answerable if row.state == "kb"]
     answer_hits = sum(row.passed for row in answerable)
     negative_none = sum(row.state == "none" for row in negatives)
     state_correct = sum(
@@ -339,6 +340,19 @@ def _metrics(rows: list[EvalRow]) -> dict[str, float | int]:
             if answerable
             else 0.0
         ),
+        "first_citation_hits": sum(
+            row.first_target_hit for row in answerable
+        ),
+        "first_citation_accuracy_kb": (
+            sum(row.first_target_hit for row in kb_answerable)
+            / len(kb_answerable)
+            if kb_answerable
+            else 0.0
+        ),
+        "first_citation_hits_kb": sum(
+            row.first_target_hit for row in kb_answerable
+        ),
+        "kb_answerable": len(kb_answerable),
         "answer_min": min(
             (row.best_cov_idf for row in answerable),
             default=0.0,
@@ -422,6 +436,13 @@ def _render_report(
     gate: bool,
 ) -> str:
     metrics = _metrics(rows)
+    m2_gate_passed = (
+        metrics["answer_hit_rate"] >= 0.90
+        and metrics["negative_none_rate"] == 1.0
+        and metrics["first_citation_accuracy"] >= 0.95
+        and metrics["state_accuracy"] >= 0.93
+        and metrics["negative_max"] < RAG_COVERAGE_IDF_MIN
+    )
     gate_passed = (
         gate
         and metrics["answer_hit_rate"] >= 0.90
@@ -443,6 +464,14 @@ def _render_report(
     ]
     if gate:
         lines.append(f"**Gate passed:** {'true' if gate_passed else 'false'}")
+    else:
+        lines.extend(
+            [
+                f"**M2 five-condition gate passed:** {'true' if m2_gate_passed else 'false'}",
+                "**Gate false semantics:** M1 full-run compatibility; M2 is evaluated "
+                "manually against all five release criteria.",
+            ]
+        )
     lines.extend(
         [
             f"**Threshold:** `RAG_COVERAGE_IDF_MIN={RAG_COVERAGE_IDF_MIN}`",
@@ -466,11 +495,14 @@ def _render_report(
             f"| Negative `none` rate | {metrics['negative_none_rate']:.3f} |",
             f"| Overall state accuracy | {metrics['state_accuracy']:.3f} |",
             f"| First citation target accuracy | {metrics['first_citation_accuracy']:.3f} |",
+            f"| All answerable citations | {metrics['first_citation_hits']}/{metrics['answerable']} |",
+            f"| Knowledge-base-only citations | {metrics['first_citation_hits_kb']}/{metrics['kb_answerable']} ({metrics['first_citation_accuracy_kb']:.3f}) |",
             f"| Answer minimum / negative maximum | {metrics['answer_min']:.3f} / {metrics['negative_max']:.3f} |",
             f"| Negative p95 coverage | {metrics['negative_p95']:.3f} |",
             "",
-            "First citation target accuracy is observational in M1 and is not a "
-            "precheck gate.",
+            "The all-answerable citation count can include a `none` result whose best "
+            "candidate happens to match an expected target. The KB-only row counts only "
+            "evidence actually returned to the UI.",
             "",
             "## Threshold And Hit Grid",
             "",
@@ -553,8 +585,8 @@ def _render_report(
             "character proxy.",
             "- Text chunks are bounded by `CHUNK_MAX_CHARS`; tables use "
             "`TABLE_CHUNK_MAX_CHARS`.",
-            "- Full 45-case output is observational and must not be used as the "
-            "M1 precheck gate.",
+            "- Full 45-case output retains `Gate:false` for M1 compatibility. M2 uses "
+            "the five explicit release criteria and is not the M1 precheck gate.",
         ]
     )
     return "\n".join(lines) + "\n"
@@ -599,7 +631,8 @@ def main(argv: list[str] | None = None) -> int:
         f"wrote {output}: {len(rows)} cases, "
         f"answer_hit_rate={metrics['answer_hit_rate']:.3f}, "
         f"negative_none_rate={metrics['negative_none_rate']:.3f}, "
-        f"first_citation_accuracy={metrics['first_citation_accuracy']:.3f}"
+        f"first_citation_accuracy={metrics['first_citation_accuracy']:.3f}, "
+        f"kb_first_citation_accuracy={metrics['first_citation_accuracy_kb']:.3f}"
     )
     if precheck_mode and not gate_passed:
         return 1

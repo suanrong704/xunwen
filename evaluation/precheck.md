@@ -1,6 +1,6 @@
 # M1 Precheck Gate
 
-**Generated at:** 2026-12-01T12:50:49Z
+**Generated at:** 2026-12-01T13:09:02Z
 **Subset:** true
 **Gate:** true
 **Gate passed:** true
@@ -9,10 +9,10 @@
 
 ## Inputs
 
-- `cases.json`: `00b7d3ea6c4790a4ae4680f1a6547ef1da63a6fc7cd5508d124e90ba3a72eb82`
-- `precheck.json`: `f60eb6f72100358bdf3834f1511f06bccf0b8b19d53eaea90422bc1326219b84`
-- `STOPWORDS_FILE`: `beb0b0cc4cbc2d749b4ff359cb4734c98718a8db7cbd68f19d8930c2e5f19c05`
-- `TOKEN_RULES_FILE`: `995fce5453e367affc5c286986228cfc5cd046a5c0ed7a9f73c45e930f118f60`
+- `cases.json`: `add71aa8f2bd1af8c2026788de95592f1be684505a00ede356b87fd177d944c7`
+- `precheck.json`: `1841132db9b07fb161f54a15a849ae652d8b72446c048231b159012dab185c2a`
+- `STOPWORDS_FILE`: `99c79ab549d93f93531215f09182da78fc463014ad49000c52efa95f3dfbdd7d`
+- `TOKEN_RULES_FILE`: `6219883d7cfc644c40b0df933e9aa9333ac677226dcb7491a16ab05114ac715a`
 - `jieba`: `0.42.1`
 
 ## Summary
@@ -25,10 +25,12 @@
 | Negative `none` rate | 1.000 |
 | Overall state accuracy | 1.000 |
 | First citation target accuracy | 0.875 |
+| All answerable citations | 7/8 |
+| Knowledge-base-only citations | 7/8 (0.875) |
 | Answer minimum / negative maximum | 0.524 / 0.286 |
 | Negative p95 coverage | 0.285 |
 
-First citation target accuracy is observational in M1 and is not a precheck gate.
+The all-answerable citation count can include a `none` result whose best candidate happens to match an expected target. The KB-only row counts only evidence actually returned to the UI.
 
 ## Threshold And Hit Grid
 
@@ -73,4 +75,4 @@ First citation target accuracy is observational in M1 and is not a precheck gate
 
 - Corpus Markdown length includes heading markers, blank separators, and table pipes; do not compare it directly with the frozen text character proxy.
 - Text chunks are bounded by `CHUNK_MAX_CHARS`; tables use `TABLE_CHUNK_MAX_CHARS`.
-- Full 45-case output is observational and must not be used as the M1 precheck gate.
+- Full 45-case output retains `Gate:false` for M1 compatibility. M2 uses the five explicit release criteria and is not the M1 precheck gate.

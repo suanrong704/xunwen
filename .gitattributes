@@ -1,1 +1,6 @@
 web/vendor/** -text
+evaluation/*.json text eol=lf
+evaluation/*.md text eol=lf
+evaluation/*.sha256 text eol=lf
+evaluation/corpus/**/*.csv text eol=lf
+app/backend/resources/** text eol=lf
