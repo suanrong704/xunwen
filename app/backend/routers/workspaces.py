@@ -80,6 +80,32 @@ def delete_workspace(
     with conn:
         conn.execute(
             """
+            DELETE FROM citations
+            WHERE message_id IN (
+                SELECT id FROM messages WHERE workspace_id=?
+            )
+            """,
+            (workspace_id,),
+        )
+        conn.execute(
+            """
+            DELETE FROM web_sources
+            WHERE message_id IN (
+                SELECT id FROM messages WHERE workspace_id=?
+            )
+            """,
+            (workspace_id,),
+        )
+        conn.execute("DELETE FROM messages WHERE workspace_id=?", (workspace_id,))
+        conn.execute("DELETE FROM summaries WHERE workspace_id=?", (workspace_id,))
+        conn.execute("DELETE FROM shares WHERE workspace_id=?", (workspace_id,))
+        conn.execute("DELETE FROM api_tokens WHERE workspace_id=?", (workspace_id,))
+        conn.execute(
+            "DELETE FROM usage_events WHERE workspace_id=?",
+            (workspace_id,),
+        )
+        conn.execute(
+            """
             DELETE FROM chunks_fts
             WHERE rowid IN (
                 SELECT rowid FROM chunks WHERE workspace_id = ?
