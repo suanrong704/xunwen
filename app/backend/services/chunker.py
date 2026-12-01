@@ -203,7 +203,44 @@ def _table_chunks(
     return chunks
 
 
-def build_chunks(parsed: ParsedDocument) -> list[ChunkDraft]:
+def _merge_short_section_chunks(
+    parsed: ParsedDocument,
+    chunks: list[ChunkDraft],
+) -> list[ChunkDraft]:
+    merged: list[ChunkDraft] = []
+    for chunk in chunks:
+        if not merged:
+            merged.append(chunk)
+            continue
+        previous = merged[-1]
+        if (
+            previous.page_no == chunk.page_no
+            and previous.section != chunk.section
+            and previous.short_chunk
+            and chunk.short_chunk
+            and chunk.char_start == previous.char_end + 2
+            and chunk.char_end - previous.char_start <= CHUNK_MAX_CHARS
+        ):
+            sections = []
+            for section in (previous.section, chunk.section):
+                if section and section not in sections:
+                    sections.append(section)
+            merged[-1] = _draft(
+                parsed,
+                previous.char_start,
+                chunk.char_end,
+                previous.page_no,
+                "；".join(sections),
+            )
+        else:
+            merged.append(chunk)
+    return merged
+
+
+def build_chunks(
+    parsed: ParsedDocument,
+    merge_short_sections: bool = False,
+) -> list[ChunkDraft]:
     chunks: list[ChunkDraft] = []
     text_segments: list[_Segment] = []
     text_page = 0
@@ -243,7 +280,12 @@ def build_chunks(parsed: ParsedDocument) -> list[ChunkDraft]:
             text_segments.extend(_text_segments(block))
     flush_text()
 
+    if merge_short_sections:
+        chunks = _merge_short_section_chunks(parsed, chunks)
+
+    parsed.warnings[:] = [
+        warning for warning in parsed.warnings if warning != "short_chunk"
+    ]
     if any(chunk.short_chunk for chunk in chunks):
-        if "short_chunk" not in parsed.warnings:
-            parsed.warnings.append("short_chunk")
+        parsed.warnings.append("short_chunk")
     return chunks

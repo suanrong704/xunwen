@@ -189,7 +189,10 @@ def _ingest_corpus(conn, scenarios: set[str], now: str) -> None:
             replace_document_chunks(
                 conn,
                 document_id,
-                build_chunks(parsed),
+                build_chunks(
+                    parsed,
+                    merge_short_sections=(path.suffix.lower() == ".docx"),
+                ),
                 parsed.page_count,
                 now,
             )
@@ -432,7 +435,7 @@ def _render_report(
         .replace("+00:00", "Z")
     )
     lines = [
-        "# M1 Retrieval Evaluation" if not gate else "# M1 Precheck Gate",
+        "# M2 Retrieval Evaluation" if not gate else "# M1 Precheck Gate",
         "",
         f"**Generated at:** {generated_at}",
         f"**Subset:** {'true' if subset else 'false'}",

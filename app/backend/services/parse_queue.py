@@ -124,7 +124,10 @@ def process_document_job(job_id: str, settings: Settings) -> None:
             output_dir = settings.data_dir / "parsed"
             parsed = read_parsed(output_dir, job["document_id"])
             warnings_before = list(parsed.warnings)
-            chunks = build_chunks(parsed)
+            chunks = build_chunks(
+                parsed,
+                merge_short_sections=(extension == "docx"),
+            )
             if parsed.warnings != warnings_before:
                 write_parsed(parsed, output_dir, job["document_id"])
             replace_document_chunks(

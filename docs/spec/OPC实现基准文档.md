@@ -234,6 +234,7 @@
 | ADR-020 | M1 使用应用工厂、单 worker 线程和单解析子进程；健康检查与 worker 输入使用固定 JSON 契约 | 保证测试可注入临时配置，并让串行队列和子进程边界可独立验证 | 在 import 时绑定生产数据库、全局启动匿名线程或拼接命令字符串传参 |
 | ADR-021 | JWT 中间件只作用于 `/api/*`；`tenant_id` claim 仅作一致性断言，真实租户从数据库用户记录读取 | 防止静态页面被误拦截，也防止伪造 claim 直接成为授权来源 | 用 JWT claim 直接过滤租户数据，或让首页/health/static/vendor 依赖 Bearer |
 | ADR-022 | M2 `/evidence` 是长期保留的非流式证据接口；M3 `/chat` 复用同一个 `EvidenceService` 与 citation DTO，完整原文按 `chunk_id` 单独获取 | 无模型证据闭环可独立测试，M3 不需要复制检索、三态或持久化逻辑；citation 事件保持小载荷 | 把 `/evidence` 当作临时死接口，在 `/chat` 中重写检索/状态逻辑，或把完整 chunk 正文嵌入 citation 事件 |
+| ADR-023 | DOCX 可选启用同页相邻短节合并；两段均小于 `CHUNK_MIN_CHARS` 且合并后不超过 `CHUNK_MAX_CHARS` 时才合并 | 改善标题密集 DOCX 的逐 chunk 覆盖率，同时保持页码硬边界和其他格式行为不变 | 跨页合并、合并重叠 chunk、对 PDF 静默启用或绕过 45 题门禁 |
 
 ### 4.2 运行模型
 
@@ -1063,6 +1064,7 @@ GET /licenses.json
 6. `tokens` 为 `jieba.lcut_for_search(text)` 的词数。
 7. 页码是 chunk 的硬边界，任何 chunk 不得跨页。同一页面内可将同节句子聚合到目标长度，但不得为了达到 `CHUNK_MIN_CHARS` 跨节合并。
 8. 同一页同一节的最后一个结构块不足 `CHUNK_MIN_CHARS` 时独立成块，并在解析 meta 的 `warnings` 中记录 `short_chunk`；不得与下一页或下一节合并。
+9. DOCX 可按 ADR-023 启用受限合并：同页、相邻且当前两段均小于 `CHUNK_MIN_CHARS`，合并后不超过 `CHUNK_MAX_CHARS`；合并 section 以 `；` 连接。PDF、XLSX、CSV、PPTX、TXT、MD 不得自动启用该规则。
 
 写入顺序：
 

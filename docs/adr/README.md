@@ -27,6 +27,7 @@
 | 020 | M1 应用工厂、单 worker 与固定健康/worker 契约 | Accepted | 2026-12-01 |
 | 021 | JWT 仅覆盖 `/api/*`，tenant claim 只作一致性断言 | Accepted | 2026-12-01 |
 | 022 | `/evidence` 为长期非流式证据接口；复用一个 EvidenceService、citation DTO 与 chunk 详情 | Accepted | 2026-12-01 |
+| 023 | DOCX 同页相邻短节受限合并，需通过完整 45 题门禁 | Accepted | 2026-12-01 |
 
 ## Creating a New ADR
 
