@@ -1,0 +1,169 @@
+[
+  {
+    "id": "study-01",
+    "scenario": "study",
+    "question": "实验报告占课程总成绩的多少比例？",
+    "answerable": true,
+    "expected_targets": [
+      {
+        "doc": "课程大纲.pdf",
+        "page": 3
+      }
+    ],
+    "acceptable_keywords": [
+      "30%",
+      "第 7 天"
+    ]
+  },
+  {
+    "id": "study-06",
+    "scenario": "study",
+    "question": "同伴评审的权重与提交时间分别是什么？",
+    "answerable": true,
+    "expected_targets": [
+      {
+        "doc": "成绩构成.xlsx",
+        "page": 1
+      }
+    ],
+    "acceptable_keywords": [
+      "同伴评审",
+      "0.1",
+      "第 13 周"
+    ]
+  },
+  {
+    "id": "study-11",
+    "scenario": "study",
+    "question": "2025 年秋季线上补考课程最终是否临时把实验报告权重调整为 35%？",
+    "answerable": false,
+    "negative_strength": "strong",
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "study-12",
+    "scenario": "study",
+    "question": "跨学院研究生能否以交流生身份跨班加入四人小组项目？",
+    "answerable": false,
+    "negative_strength": "strong",
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "job-01",
+    "scenario": "job",
+    "question": "岗位要求至少几年产品运营经验？",
+    "answerable": true,
+    "expected_targets": [
+      {
+        "doc": "产品运营岗位JD.pdf",
+        "page": 3
+      }
+    ],
+    "acceptable_keywords": [
+      "三年以上",
+      "产品运营经验"
+    ]
+  },
+  {
+    "id": "job-03",
+    "scenario": "job",
+    "question": "岗位代码和工作地点分别是什么？",
+    "answerable": true,
+    "expected_targets": [
+      {
+        "doc": "产品运营岗位JD.pdf",
+        "page": 1
+      }
+    ],
+    "acceptable_keywords": [
+      "OPS-031",
+      "上海"
+    ]
+  },
+  {
+    "id": "job-06",
+    "scenario": "job",
+    "question": "“技能矩阵”和“项目证据”两张表中，A/B 测试对应哪个项目？",
+    "answerable": true,
+    "expected_targets": [
+      {
+        "doc": "技能矩阵.xlsx",
+        "page": 1
+      }
+    ],
+    "acceptable_keywords": [
+      "A/B 测试",
+      "3",
+      "新用户引导实验"
+    ]
+  },
+  {
+    "id": "job-11",
+    "scenario": "job",
+    "question": "岗位是否要求硕士或博士学位？",
+    "answerable": false,
+    "negative_strength": "strong",
+    "expected_targets": [],
+    "acceptable_keywords": []
+  },
+  {
+    "id": "create-01",
+    "scenario": "create",
+    "question": "“目标读者与内容任务”中，时间有限的核心读者是谁？",
+    "answerable": true,
+    "expected_targets": [
+      {
+        "doc": "品牌内容指南.pdf",
+        "page": 2
+      }
+    ],
+    "acceptable_keywords": [
+      "职场新人",
+      "阅读计划"
+    ]
+  },
+  {
+    "id": "create-02",
+    "scenario": "create",
+    "question": "“语气与句子规则”对结论句长度怎么要求？",
+    "answerable": true,
+    "expected_targets": [
+      {
+        "doc": "品牌内容指南.pdf",
+        "page": 3
+      }
+    ],
+    "acceptable_keywords": [
+      "短句",
+      "完整段落"
+    ]
+  },
+  {
+    "id": "create-06",
+    "scenario": "create",
+    "question": "选题清单里“三段式读书笔记”的截止日期和优先级是什么？",
+    "answerable": true,
+    "expected_targets": [
+      {
+        "doc": "选题清单.csv",
+        "page": 1
+      }
+    ],
+    "acceptable_keywords": [
+      "三段式读书笔记",
+      "2026-06-08",
+      "中"
+    ]
+  },
+  {
+    "id": "create-11",
+    "scenario": "create",
+    "question": "品牌是否准备进入地铁等线下渠道？",
+    "answerable": false,
+    "negative_strength": "strong",
+    "expected_targets": [],
+    "acceptable_keywords": []
+  }
+]
