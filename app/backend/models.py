@@ -67,3 +67,13 @@ class ChunkListItem(BaseModel):
     text: str
     page_no: int
     section: str | None
+
+
+class CitationEvent(BaseModel):
+    n: int = Field(ge=1)
+    chunk_id: str
+    doc: str
+    page: int = Field(ge=1)
+    section: str | None
+    quote: str
+    score: float

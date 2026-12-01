@@ -106,7 +106,7 @@
 **Interfaces:**
 - Produces: M2 non-streaming evidence API, canonical `CitationEvent`, quote rules and chunk detail API.
 
-- [ ] **Step 1: Add the M2 evidence bridge contract**
+- [x] **Step 1: Add the M2 evidence bridge contract**
 
 Add to section 6.5:
 
@@ -133,7 +133,7 @@ body: {"question":"...","top_k":8}
 
 This is the M2 non-streaming bridge. M3 must reuse the same citation object in SSE events.
 
-- [ ] **Step 2: Add chunk detail contract**
+- [x] **Step 2: Add chunk detail contract**
 
 Add:
 
@@ -154,7 +154,7 @@ GET /api/chunks/{chunk_id}
 
 The endpoint is tenant-scoped and returns only chunks from ready documents.
 
-- [ ] **Step 3: Fix quote semantics**
+- [x] **Step 3: Fix quote semantics**
 
 Add:
 
@@ -165,7 +165,7 @@ quote 是 chunk.text 的确定性展示窗口，最多 CITATION_QUOTE_MAX_CHARS 
 quote 不参与 AC-22 关键词门禁；门禁只读取 chunks.text 全文。
 ```
 
-- [ ] **Step 4: Record CHG and ADR**
+- [x] **Step 4: Record CHG and ADR**
 
 `CHG-20261201-09` records the new bridge endpoint and quote semantics.
 ADR-0022 records that M2 and M3 share one citation DTO and that full text is fetched by
@@ -173,7 +173,7 @@ ADR-0022 records that M2 and M3 share one citation DTO and that full text is fet
 remains a supported non-streaming endpoint after M3; `/chat` must reuse the same
 `EvidenceService` and citation DTO rather than duplicate retrieval or persistence.
 
-- [ ] **Step 5: Verify docs and commit**
+- [x] **Step 5: Verify docs and commit**
 
 ```powershell
 git diff --check
@@ -198,7 +198,7 @@ git commit -m "docs(M2): define evidence bridge and citation contract"
   - `quote_window(text: str, query_tokens: list[str], max_chars: int) -> str`.
   - `citation_event(candidate: SearchCandidate, n: int, query_tokens: list[str]) -> CitationEvent`.
 
-- [ ] **Step 1: Write failing citation tests**
+- [x] **Step 1: Write failing citation tests**
 
 ```python
 import sys
@@ -249,7 +249,7 @@ class CitationTest(unittest.TestCase):
         self.assertLessEqual(len(event.quote), CITATION_QUOTE_MAX_CHARS)
 ```
 
-- [ ] **Step 2: Run the failing test**
+- [x] **Step 2: Run the failing test**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_citations.py -v
@@ -257,14 +257,14 @@ app\.venv\Scripts\python.exe -m unittest tests\test_citations.py -v
 
 Expected: FAIL because `backend.services.citations` does not exist.
 
-- [ ] **Step 3: Implement the minimal pure functions**
+- [x] **Step 3: Implement the minimal pure functions**
 
 Add `CitationEvent` to `models.py`.
 In `citations.py`, search for the earliest case-insensitive raw token occurrence.
 Choose a window no longer than `max_chars`, centered around the match. Clamp to the
 string bounds. If no token is found, return `text[:max_chars]`.
 
-- [ ] **Step 4: Run citation tests**
+- [x] **Step 4: Run citation tests**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_citations.py -v
@@ -272,7 +272,7 @@ app\.venv\Scripts\python.exe -m unittest tests\test_citations.py -v
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add app/backend/models.py app/backend/services/citations.py tests/test_citations.py
