@@ -298,7 +298,7 @@ git commit -m "feat(FR-06): define citation events and quote windows"
   - `POST /api/workspaces/{wid}/evidence`.
   - `GET /api/chunks/{chunk_id}`.
 
-- [ ] **Step 1: Write failing API tests**
+- [x] **Step 1: Write failing API tests**
 
 Use the existing E2E helpers and uploaded `page7.pdf`.
 
@@ -336,7 +336,7 @@ Add assertions:
 - an outside-knowledge question returns `state=none`, empty citations and an assistant message;
 - `top_k=1` returns at most one citation.
 
-- [ ] **Step 2: Run and verify failure**
+- [x] **Step 2: Run and verify failure**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_evidence_api.py -v
@@ -344,7 +344,7 @@ app\.venv\Scripts\python.exe -m unittest tests\test_evidence_api.py -v
 
 Expected: FAIL with missing router/endpoint.
 
-- [ ] **Step 3: Implement evidence orchestration**
+- [x] **Step 3: Implement evidence orchestration**
 
 The service must:
 
@@ -355,12 +355,12 @@ The service must:
 5. For KB, insert citation rows with `score=score_norm`, exact page and full-chunk quote.
 6. Return `message_id`, `state`, citations.
 
-- [ ] **Step 4: Implement chunk detail**
+- [x] **Step 4: Implement chunk detail**
 
 Join `chunks`, `documents` and `workspaces`, filter by `documents.status='ready'`
 and the authenticated tenant. Return 404 `not_found` otherwise.
 
-- [ ] **Step 5: Run focused and adjacent tests**
+- [x] **Step 5: Run focused and adjacent tests**
 
 ```powershell
 app\.venv\Scripts\python.exe -m unittest tests\test_evidence_api.py tests\test_m1_e2e.py -v
@@ -368,7 +368,7 @@ app\.venv\Scripts\python.exe -m unittest tests\test_evidence_api.py tests\test_m
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git add app/backend/services/evidence.py app/backend/routers/evidence.py app/backend/models.py app/backend/main.py tests/test_evidence_api.py tests/test_m1_e2e.py

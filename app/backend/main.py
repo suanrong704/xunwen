@@ -11,7 +11,7 @@ from backend.config import Settings
 from backend.db import migrate
 from backend.dependencies import AppContext
 from backend.errors import ApiError, error_response, unauthorized
-from backend.routers import auth, documents, jobs, workspaces
+from backend.routers import auth, documents, evidence, jobs, workspaces
 from backend.services.jobs import recover_interrupted_jobs
 from backend.services.parse_queue import ParseQueue, process_document_job
 from backend.static_routes import register_static_routes
@@ -99,6 +99,7 @@ def create_app(
     register_static_routes(app)
     app.include_router(auth.router)
     app.include_router(documents.router)
+    app.include_router(evidence.router)
     app.include_router(jobs.router)
     app.include_router(workspaces.router)
     return app
