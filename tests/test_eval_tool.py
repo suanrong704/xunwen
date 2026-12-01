@@ -9,7 +9,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 
-from tools.run_eval import load_cases, load_precheck, main, select_cases
+from backend.config import CITATION_QUOTE_MAX_CHARS
+from tools.run_eval import (
+    evaluate_cases,
+    load_cases,
+    load_precheck,
+    main,
+    select_cases,
+)
 
 
 class EvaluationToolTest(unittest.TestCase):
@@ -70,6 +77,14 @@ class EvaluationToolTest(unittest.TestCase):
         self.assertIn("**Subset:** true", report)
         self.assertIn("**Gate:** true", report)
         self.assertIn("First citation target", report)
+
+    def test_evaluation_uses_bounded_citation_event_quote(self):
+        case = next(item for item in self.cases if item["id"] == "study-01")
+
+        row = evaluate_cases([case])[0]
+
+        self.assertTrue(row.first_quote)
+        self.assertLessEqual(len(row.first_quote), CITATION_QUOTE_MAX_CHARS)
 
 
 if __name__ == "__main__":

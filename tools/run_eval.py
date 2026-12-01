@@ -19,7 +19,6 @@ sys.path.insert(0, str(APP_DIR))
 
 from backend.auth import utc_now
 from backend.config import (
-    CITATION_QUOTE_MAX_CHARS,
     DEFAULT_TOP_K,
     PROMPT_TOP_N,
     RAG_COVERAGE_IDF_MIN,
@@ -29,6 +28,7 @@ from backend.config import (
 )
 from backend.db import connect, migrate
 from backend.services.chunker import build_chunks
+from backend.services.citations import citation_event
 from backend.services.index import replace_document_chunks
 from backend.services.parse_office import parse_docx, parse_pptx, parse_xlsx
 from backend.services.parse_pdf import parse_pdf
@@ -67,6 +67,7 @@ class EvalRow:
     first_doc: str
     first_page: int | None
     first_chunk_id: str
+    first_quote: str
     expected_targets: tuple[tuple[str, int], ...]
     first_target_hit: bool
     top_n_target_hit: bool
@@ -196,7 +197,8 @@ def _ingest_corpus(conn, scenarios: set[str], now: str) -> None:
 
 def _evaluate_case(conn, case: dict) -> EvalRow:
     workspace_id = f"eval-{case['scenario']}"
-    query_tokens = tuple(normalize_tokens(case["question"]))
+    token_list = normalize_tokens(case["question"])
+    query_tokens = tuple(token_list)
     candidates = search(
         conn,
         workspace_id,
@@ -209,6 +211,7 @@ def _evaluate_case(conn, case: dict) -> EvalRow:
         for target in case["expected_targets"]
     )
     first = candidates[0] if candidates else None
+    first_event = citation_event(first, 1, token_list) if first else None
     top_candidates = candidates[:PROMPT_TOP_N]
     matching_candidates = [
         candidate
@@ -220,7 +223,7 @@ def _evaluate_case(conn, case: dict) -> EvalRow:
         first
         and (first.document_name, first.page_no) in expected
     )
-    quote = first.text[:CITATION_QUOTE_MAX_CHARS] if first else ""
+    quote = first_event.quote if first_event else ""
     keywords = case["acceptable_keywords"]
     quote_has_keyword = any(keyword in quote for keyword in keywords)
     keyword_candidate = next(
@@ -256,9 +259,10 @@ def _evaluate_case(conn, case: dict) -> EvalRow:
         state=state,
         best_cov_idf=first.coverage_idf if first else 0.0,
         best_hits=first.hits if first else 0,
-        first_doc=first.document_name if first else "",
-        first_page=first.page_no if first else None,
-        first_chunk_id=first.chunk_id if first else "",
+        first_doc=first_event.doc if first_event else "",
+        first_page=first_event.page if first_event else None,
+        first_chunk_id=first_event.chunk_id if first_event else "",
+        first_quote=first_event.quote if first_event else "",
         expected_targets=expected,
         first_target_hit=first_target_hit,
         top_n_target_hit=matched is not None,
@@ -500,7 +504,7 @@ def _render_report(
             "",
             "## Results",
             "",
-            "| ID | Scenario | Question | State | Best cov IDF | Hits | First citation | "
+            "| ID | Scenario | Question | State | Best cov IDF | Hits | First citation | Quote | "
             "Expected targets | First citation target | Top-N target | "
             "Quote keyword | Chunk keyword | Content tokens | Result | Reason |",
             "|---|---|---|---|---:|---:|---|---|---|---|---|---|---|---|---|",
@@ -523,6 +527,7 @@ def _render_report(
                     f"{row.best_cov_idf:.3f}",
                     str(row.best_hits),
                     _cell(first),
+                    _cell(row.first_quote),
                     _cell(_targets_text(row.expected_targets)),
                     "yes" if row.first_target_hit else "no",
                     "yes" if row.top_n_target_hit else "no",
