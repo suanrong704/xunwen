@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import shutil
 import time
 
@@ -14,6 +15,7 @@ from backend.services.ids import new_id
 from backend.services.scenario import infer_scenario
 
 router = APIRouter(prefix="/api/workspaces", tags=["workspaces"])
+logger = logging.getLogger(__name__)
 
 
 @router.get("", response_model=list[WorkspaceListItem])
@@ -92,27 +94,31 @@ def delete_workspace(
             (workspace_id,),
         )
         conn.execute("DELETE FROM token_df WHERE workspace_id = ?", (workspace_id,))
-
-        if workspace_dir.exists():
-            last_error = None
-            for attempt in range(FILE_DELETE_RETRIES):
-                try:
-                    shutil.rmtree(workspace_dir)
-                    last_error = None
-                    break
-                except OSError as exc:
-                    last_error = exc
-                    if attempt + 1 < FILE_DELETE_RETRIES:
-                        time.sleep(0.05 * (attempt + 1))
-            if last_error is not None:
-                raise ApiError(
-                    500,
-                    "internal_error",
-                    "工作区文件删除失败，请重试。",
-                )
-
         conn.execute(
             "DELETE FROM workspaces WHERE id = ? AND tenant_id = ?",
             (workspace_id, user.tenant_id),
         )
+
+    if workspace_dir.exists():
+        last_error = None
+        for attempt in range(FILE_DELETE_RETRIES):
+            try:
+                shutil.rmtree(workspace_dir)
+                last_error = None
+                break
+            except OSError as exc:
+                last_error = exc
+                if attempt + 1 < FILE_DELETE_RETRIES:
+                    time.sleep(0.05 * (attempt + 1))
+        if last_error is not None:
+            logger.error(
+                "workspace file cleanup failed for %s: %s",
+                workspace_id,
+                last_error,
+            )
+            raise ApiError(
+                500,
+                "internal_error",
+                "工作区已删除，但文件清理失败。",
+            )
     return OkResponse()

@@ -609,7 +609,7 @@ CREATE INDEX idx_api_tokens_workspace ON api_tokens(workspace_id);
 4. 工作区文件和解析产物。
 5. workspaces。
 
-任一步失败则回滚数据库事务，并返回可重试错误；文件删除失败最多重试 `FILE_DELETE_RETRIES` 次，并写日志。
+数据库删除在同一事务内完成并先提交；文件清理在提交后执行，失败最多重试 `FILE_DELETE_RETRIES` 次并写日志。数据库提交成功而文件清理失败时，工作区不得复活或回滚，返回 `internal_error` 供调用方知悉残留文件；后续重试返回 `not_found`。
 
 ### 5.5 数据库迁移
 

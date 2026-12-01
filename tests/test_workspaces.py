@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -184,6 +185,62 @@ class WorkspaceTest(unittest.TestCase):
                     )
                 finally:
                     conn.close()
+
+    def test_file_cleanup_failure_does_not_rollback_workspace_deletion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = make_settings(tmp)
+            with TestClient(create_app(settings)) as client:
+                headers = register_and_headers(
+                    client,
+                    "cleanup-failure@example.com",
+                )
+                workspace = client.post(
+                    "/api/workspaces",
+                    headers=headers,
+                    json={"name": "清理失败", "scenario": "study"},
+                ).json()
+                workspace_id = workspace["id"]
+                file_dir = settings.data_dir / "files" / workspace_id
+                file_dir.mkdir(parents=True)
+                original = file_dir / "doc.txt"
+                original.write_text("test", encoding="utf-8")
+
+                def partial_cleanup(path):
+                    original.unlink(missing_ok=True)
+                    raise OSError("locked")
+
+                with (
+                    patch(
+                        "backend.routers.workspaces.shutil.rmtree",
+                        side_effect=partial_cleanup,
+                    ),
+                    self.assertLogs(
+                        "backend.routers.workspaces",
+                        level="ERROR",
+                    ),
+                ):
+                    response = client.delete(
+                        f"/api/workspaces/{workspace_id}",
+                        headers=headers,
+                    )
+
+                self.assertEqual(response.status_code, 500)
+                self.assertEqual(
+                    response.json()["error"]["code"],
+                    "internal_error",
+                )
+
+            conn = sqlite3.connect(settings.db_path)
+            try:
+                self.assertEqual(
+                    conn.execute(
+                        "SELECT COUNT(*) FROM workspaces WHERE id=?",
+                        (workspace_id,),
+                    ).fetchone()[0],
+                    0,
+                )
+            finally:
+                conn.close()
 
 
 if __name__ == "__main__":

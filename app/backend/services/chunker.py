@@ -106,7 +106,6 @@ def _overlap_start(
     segments: list[_Segment],
     first: int,
     end: int,
-    markdown: str,
 ) -> int:
     if end >= len(segments):
         return end
@@ -150,7 +149,7 @@ def _text_chunks(
                 section,
             )
         )
-        prefix = _overlap_start(segments, prefix, end_index, parsed.markdown)
+        prefix = _overlap_start(segments, prefix, end_index)
         cursor = end_index
     return chunks
 
