@@ -1,5 +1,9 @@
 # 循文 M2 Evidence Loop Implementation Plan
 
+> 2026-12-05 修正（CHG-12）：原计划以内部候选 29/30 判定首位引用通过，口径错误。
+> 实际交付为 28/30 = 93.3%，AC-22 未通过。功能任务已完成，产品负责人批准带已知偏差
+> 进入 M3，但不豁免 G3/发布门禁。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
 > (recommended) or superpowers:executing-plans to implement this plan task-by-task.
 > Steps use checkbox (`- [x]`) syntax for tracking.

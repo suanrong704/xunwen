@@ -1,11 +1,12 @@
 # M2 Evidence-Loop Gate Report
 
-- **Status:** PASS
+- **Status:** FUNCTIONALLY COMPLETE; AC-22 RELEASE GATE FAILED
 - **Verified runtime/evidence commit:** `910db3e`
 - **Verified date:** 2026-12-01
 
-This report records runtime, evaluation and browser evidence collected at `910db3e`.
-Later commits change documentation only.
+This report records runtime and browser evidence collected at `910db3e`, with the
+evaluation gate corrected by CHG-12 on 2026-12-05. No frozen input or retrieval ranking
+was changed by that correction.
 
 ## Scope
 
@@ -13,7 +14,7 @@ M2 delivers the no-model evidence loop:
 
 - FR-03 all seven upload formats through the real parser/index stack.
 - FR-06 canonical citation events, exact chunk lookup and the right evidence panel.
-- AC-04, AC-05, AC-19 and AC-22.
+- AC-04, AC-05 and AC-19. AC-22 was evaluated but did not pass.
 - No SSE, model generation, web search, sharing, summaries, API Tokens or OpenAI endpoint.
 
 ## Tests
@@ -35,7 +36,7 @@ Total: 106 tests passing.
 | AC-04 | `test_m2_formats.py` uploads PDF, DOCX, XLSX, CSV, PPTX, TXT and MD through HTTP; all reach `ready`, page counts match and chunk pages stay in range | PASS |
 | AC-05 | `/evidence` returns a p7 citation for `page7.pdf`; `/api/chunks/{id}` returns the exact full chunk with `char_start/char_end`; browser click shows p7 and `666–765` | PASS |
 | AC-19 | Workspace deletion removes documents, jobs, chunks, FTS, token_df, messages, citations, web sources, summaries, shares, API tokens and usage events | PASS |
-| AC-22 | Real frozen 45-case run passes all five M2 release criteria | PASS |
+| AC-22 | Four criteria pass; delivered first citation is 28/30 = 0.933, below 0.95 | FAIL |
 
 ## Frozen Inputs
 
@@ -72,21 +73,27 @@ File: `evaluation/report.md`
 | Answer hit rate | 0.967 |
 | Negative `none` rate | 1.000 |
 | State accuracy | 0.978 |
-| First citation, all answerable | 29/30 = 0.967 |
-| First citation, KB-only delivered evidence | 28/29 = 0.966 |
+| First delivered citation / all answerable (AC-22) | 28/30 = 0.933 |
+| First internal candidate / all answerable (observation) | 29/30 = 0.967 |
+| First citation / KB-only questions (observation) | 28/29 = 0.966 |
 | Answer minimum / negative maximum | 0.319 / 0.367 |
 | Negative p95 | 0.345 |
 
-M2 five-condition gate: PASS.
+M2 five-condition gate: **FAIL**.
 
-`Gate:false` in the report is retained from M1 full-run compatibility. M2 is
-evaluated against answer hit `>=90%`, negative none `100%`, first-citation
-`>=95%`, state accuracy `>=93%` and `negative_max < 0.40`.
+The report now has `Gate:true`, `Gate passed:false`. Unfiltered evaluation applies
+answer hit `>=90%`, negative none `100%`, delivered first citation `>=95%`, state
+accuracy `>=93%` and `negative_max < 0.40`.
 
-The all-answerable count includes `study-08`: it returns `none` and therefore emits
-no citation, although its best internal candidate is on an expected DOCX page.
-The KB-only `28/29` row measures evidence actually delivered to the UI. Both
-values clear the 0.95 gate.
+The internal candidate count includes `study-08`: it returns `none` and therefore emits
+no citation, although its best internal candidate is on an expected DOCX page. The
+KB-only `28/29` row removes that failed case from both numerator and denominator and is
+not an AC-22 substitute. The required denominator remains all 30 answerable questions.
+
+```powershell
+app\.venv\Scripts\python.exe tools\run_eval.py
+# Expected: write evaluation/report.md, then exit 1 for the failed AC-22 gate.
+```
 
 ## Retrieval Observations
 
@@ -132,7 +139,19 @@ the three regions in a readable order. All values rendered via safe text APIs.
 - M3 has not started; SSE, generation, citation-number cleanup and three-state
   streaming are still pending.
 
+## Approved M3 Deviation
+
+The product owner explicitly selected continued M3 development without parameter,
+frozen-question or ranking changes. This accepts a visible milestone deviation only;
+it is not P0 acceptance and does not waive AC-22 at G3/release.
+
+The evaluation corpus was iteratively calibrated on nine authored documents. Its
+0.033 coverage margin, 54 stopword lines and identical `RAG_MIN_HITS=1/2/3` results are
+sample-specific observations, not proof of generalization. Before the final defense,
+use an independent person's real course material for a 10–15 question sample-outside
+check; do not alter the frozen set to make that check pass.
+
 ## Verdict
 
-M2 evidence loop passes and is ready for M3 planning. This is not full P0
-completion.
+M2 evidence-loop functionality is complete, but the AC-22 release gate fails at 93.3%.
+M3 may proceed under the recorded deviation above. This is not full P0 completion.

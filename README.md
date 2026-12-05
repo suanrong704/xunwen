@@ -6,11 +6,13 @@
 
 ## 当前状态
 
-M0 工程基线、M1 核心闭环和 M2 无模型证据闭环已完成，M3 尚未开始。当前版本已支持
+M0 工程基线、M1 核心闭环已完成。M2 无模型证据功能已完成，但 AC-22 发布门禁未通过：
+实际交付首位引用为 **28/30 = 93.3%**，低于 95%。经产品负责人批准，该偏差不阻塞 M3
+开发，但不豁免 G3/发布验收。当前版本已支持
 注册登录、租户隔离、工作区、七种格式上传、串行解析、页内切片、FTS5/IDF 检索、
 citation 事件、完整原文详情和三栏证据界面。
 
-当前版本仍不是完整 P0：对话生成、SSE、引用面板、分享、API Token、摘要和其他
+当前版本仍不是完整 P0：对话生成、SSE、分享、API Token、摘要和其他
 后续能力尚未实现。
 
 ## 规格来源
@@ -22,7 +24,7 @@ citation 事件、完整原文详情和三栏证据界面。
 - M0 门禁报告：[`docs/reports/m0-gate.md`](docs/reports/m0-gate.md)
 - M1 门禁报告：[`docs/reports/m1-gate.md`](docs/reports/m1-gate.md)
 - M1 预检：[`evaluation/precheck.md`](evaluation/precheck.md)
-- 45 题观测报告：[`evaluation/report.md`](evaluation/report.md)
+- 45 题 M2 门禁报告（当前预期 exit `1`）：[`evaluation/report.md`](evaluation/report.md)
 - M2 门禁报告：[`docs/reports/m2-gate.md`](docs/reports/m2-gate.md)
 - 冻结评测记录：[`evaluation/freeze.md`](evaluation/freeze.md)
 
@@ -44,6 +46,8 @@ app\.venv\Scripts\python.exe -m unittest discover -s tests -v
 app\.venv\Scripts\python.exe -m unittest tools\validate_fixtures.py tools\validate_corpus.py tools\validate_evaluation.py -v
 app\.venv\Scripts\python.exe tools\run_eval.py
 ```
+
+最后一条命令在当前 AC-22 偏差下应写出完整失败报告并返回 `1`；`0` 表示门禁通过或子集观测，`2` 表示输入错误。
 
 ## 源码与许可
 

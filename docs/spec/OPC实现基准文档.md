@@ -1,6 +1,6 @@
 # 循文 P0 开发规格与验收基准
 
-> 文档状态：V3.6
+> 文档状态：V3.7
 > 生效日期：2026-11-30  
 > 适用范围：结课版 P0 的产品行为、技术契约、验收标准和发布边界  
 > 自研代码许可：Apache-2.0
@@ -235,6 +235,8 @@
 | ADR-021 | JWT 中间件只作用于 `/api/*`；`tenant_id` claim 仅作一致性断言，真实租户从数据库用户记录读取 | 防止静态页面被误拦截，也防止伪造 claim 直接成为授权来源 | 用 JWT claim 直接过滤租户数据，或让首页/health/static/vendor 依赖 Bearer |
 | ADR-022 | M2 `/evidence` 是长期保留的非流式证据接口；M3 `/chat` 复用同一个 `EvidenceService` 与 citation DTO，完整原文按 `chunk_id` 单独获取 | 无模型证据闭环可独立测试，M3 不需要复制检索、三态或持久化逻辑；citation 事件保持小载荷 | 把 `/evidence` 当作临时死接口，在 `/chat` 中重写检索/状态逻辑，或把完整 chunk 正文嵌入 citation 事件 |
 | ADR-023 | DOCX 可选启用同页相邻短节合并；两段均小于 `CHUNK_MIN_CHARS` 且合并后不超过 `CHUNK_MAX_CHARS` 时才合并 | 改善标题密集 DOCX 的逐 chunk 覆盖率，同时保持页码硬边界和其他格式行为不变 | 跨页合并、合并重叠 chunk、对 PDF 静默启用或绕过 45 题门禁 |
+
+CHG-12（2026-12-05）明确 M2 起的 AC-22 只计算实际交付的 first citation；产品负责人接受 28/30 的已知偏差并允许 M3 开发，但不豁免 G3/发布门禁。
 
 ### 4.2 运行模型
 
@@ -1507,7 +1509,7 @@ IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区�
 - 对无答案题，`state` 必须为 `none`。
 - citation 的文档名和页码必须同时属于该题的 `expected_targets`。
 - `acceptable_keywords` 的门禁基于 citation 对应 chunk 的完整 `text`，至少包含一个关键词即通过；不得用截断后的 `quote` 代替 chunk 全文判定。
-- 自动生成 `evaluation/report.md`，包含每题 `content_tokens`、`best_hits`、`best_cov_idf`、state、`expected_targets`、实际 citation、`quote_has_keyword`、`chunk_has_keyword`、目标文档页是否命中、first citation 是否命中 `expected_targets`、三场景混淆矩阵、命中率、引用正确率和失败原因。
+- 自动生成 `evaluation/report.md`，包含每题 `content_tokens`、`best_hits`、`best_cov_idf`、state、`expected_targets`、实际 citation、`quote_has_keyword`、`chunk_has_keyword`、目标文档页是否命中、内部 first candidate 与实际交付的 first citation 是否分别命中 `expected_targets`、三场景混淆矩阵、命中率、引用正确率和失败原因。
 - `quote_has_keyword` 只作观测，不参与 AC-22 门禁；`chunk_has_keyword` 才参与门禁。
 - 报告记录 `STOPWORDS_FILE`、`TOKEN_RULES_FILE` 和 `jieba` 版本的 SHA-256 或锁定版本，确保不同机器结果可比。
 - 报告列出所有无答案题的最佳覆盖率分布，并计算 `p95`（线性插值）。
@@ -1515,7 +1517,9 @@ IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区�
 - `RAG_MIN_HITS` 初始值为 2；评测至少对比 1、2、3 三个候选值，结合短查询规则和 45 题结果选定并回填报告。
 - 报告单列同义改写导致的 false negative，作为 P0 已知代价；P1 才允许用向量检索或查询扩展弥补。
 - 发布门要求：检索命中率不低于 90%，无答案 `none` 准确率 100%，引用页码正确率不低于 95%，整体 state 准确率不低于 93%。
-- “引用页码正确率”按 first citation 是否命中任一 `expected_targets` 计算；M1 预评测必须报告该观测值，但不作为 M1 门禁，M2/G3 才正式判定。
+- “引用页码正确率”自 M2 起使用 `first_delivered_hit`：仅当 `state == "kb"` 且实际首条 citation 命中任一 `expected_targets` 才计数，分母固定为全部 30 道可答题。`first_target_hit` 保留内部候选观测，KB-only 比例也不得替代门禁；M1 历史报告不回溯重算。M1 预评测只报告该观测，不作门禁。
+- 精确 12 题预检应用 M1 三项门禁；无过滤的 45 题运行应用 M2 五项门禁，两者都在报告中写 `Gate:true` 和实际 `Gate passed`。其他子集只作观测。进程退出码固定为：通过或子集观测 `0`、门禁失败 `1`、输入错误 `2`；门禁失败也必须先写完整报告。
+- M2 实测交付引用正确率为 `28/30 = 93.3%`，未达到 95%。产品负责人批准将其登记为已知偏差并继续 M3，但 M2 不得标为门禁通过，G3 和 P0 发布仍必须满足 AC-22。
 - 冻结记录必须同时登记页面代理与 chunk 级近似结果；页面代理值不得替代 M2 的真实 chunk 重校准。单文档工作区结果作为风险观测保留。
 - 无答案 100% 是硬门。若按上面的阈值公式无法达到 90% 命中率，评测必须失败并触发 `CHG`；不得由脚本自动降低门限或删除题目。
 - 经产品负责人明确批准的 `CHG` 才可把命中率临时降为 85%。被判定为 `low_discrimination` 的题目仍保留在 `evaluation/cases.json`，在报告中单列，不得静默消失。

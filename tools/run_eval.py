@@ -70,6 +70,7 @@ class EvalRow:
     first_quote: str
     expected_targets: tuple[tuple[str, int], ...]
     first_target_hit: bool
+    first_delivered_hit: bool
     top_n_target_hit: bool
     quote_has_keyword: bool
     chunk_has_keyword: bool
@@ -268,6 +269,7 @@ def _evaluate_case(conn, case: dict) -> EvalRow:
         first_quote=first_event.quote if first_event else "",
         expected_targets=expected,
         first_target_hit=first_target_hit,
+        first_delivered_hit=state == "kb" and first_target_hit,
         top_n_target_hit=matched is not None,
         quote_has_keyword=quote_has_keyword,
         chunk_has_keyword=chunk_has_keyword,
@@ -342,6 +344,15 @@ def _metrics(rows: list[EvalRow]) -> dict[str, float | int]:
         ),
         "first_citation_hits": sum(
             row.first_target_hit for row in answerable
+        ),
+        "first_delivered_accuracy": (
+            sum(row.first_delivered_hit for row in answerable)
+            / len(answerable)
+            if answerable
+            else 0.0
+        ),
+        "first_delivered_hits": sum(
+            row.first_delivered_hit for row in answerable
         ),
         "first_citation_accuracy_kb": (
             sum(row.first_target_hit for row in kb_answerable)
@@ -436,19 +447,16 @@ def _render_report(
     gate: bool,
 ) -> str:
     metrics = _metrics(rows)
-    m2_gate_passed = (
+    gate_passed = (
         metrics["answer_hit_rate"] >= 0.90
         and metrics["negative_none_rate"] == 1.0
-        and metrics["first_citation_accuracy"] >= 0.95
-        and metrics["state_accuracy"] >= 0.93
-        and metrics["negative_max"] < RAG_COVERAGE_IDF_MIN
-    )
-    gate_passed = (
-        gate
-        and metrics["answer_hit_rate"] >= 0.90
-        and metrics["negative_none_rate"] == 1.0
         and metrics["state_accuracy"] >= 0.93
     )
+    if not subset:
+        gate_passed = gate_passed and (
+            metrics["first_delivered_accuracy"] >= 0.95
+            and metrics["negative_max"] < RAG_COVERAGE_IDF_MIN
+        )
     generated_at = (
         datetime.now(timezone.utc)
         .replace(microsecond=0)
@@ -456,20 +464,24 @@ def _render_report(
         .replace("+00:00", "Z")
     )
     lines = [
-        "# M2 Retrieval Evaluation" if not gate else "# M1 Precheck Gate",
+        "# M1 Precheck Gate" if subset and gate else "# M2 Retrieval Evaluation",
         "",
         f"**Generated at:** {generated_at}",
         f"**Subset:** {'true' if subset else 'false'}",
-        f"**Gate:** {'true' if gate else 'false'}",
+        f"**Gate:** {'true' if gate or not subset else 'false'}",
     ]
-    if gate:
-        lines.append(f"**Gate passed:** {'true' if gate_passed else 'false'}")
+    if gate or not subset:
+        gate_name = "M1 precheck" if subset else "M2 full 45-case"
+        lines.extend(
+            [
+                f"**Gate passed:** {'true' if gate_passed else 'false'}",
+                f"**Gate mode:** {gate_name} gate",
+            ]
+        )
     else:
         lines.extend(
             [
-                f"**M2 five-condition gate passed:** {'true' if m2_gate_passed else 'false'}",
-                "**Gate false semantics:** M1 full-run compatibility; M2 is evaluated "
-                "manually against all five release criteria.",
+                "**Gate mode:** observational only; not release evidence",
             ]
         )
     lines.extend(
@@ -494,15 +506,18 @@ def _render_report(
             f"| Answer hit rate | {metrics['answer_hit_rate']:.3f} |",
             f"| Negative `none` rate | {metrics['negative_none_rate']:.3f} |",
             f"| Overall state accuracy | {metrics['state_accuracy']:.3f} |",
-            f"| First citation target accuracy | {metrics['first_citation_accuracy']:.3f} |",
-            f"| All answerable citations | {metrics['first_citation_hits']}/{metrics['answerable']} |",
-            f"| Knowledge-base-only citations | {metrics['first_citation_hits_kb']}/{metrics['kb_answerable']} ({metrics['first_citation_accuracy_kb']:.3f}) |",
+            f"| First delivered citation target | {metrics['first_delivered_accuracy']:.3f} |",
+            f"| First citation target (internal candidate observation) | {metrics['first_citation_accuracy']:.3f} |",
+            f"| Delivered citations / all answerable | {metrics['first_delivered_hits']}/{metrics['answerable']} |",
+            f"| Internal candidate citations (observation) | {metrics['first_citation_hits']}/{metrics['answerable']} ({metrics['first_citation_accuracy']:.3f}) |",
+            f"| Knowledge-base-only citations (observation) | {metrics['first_citation_hits_kb']}/{metrics['kb_answerable']} ({metrics['first_citation_accuracy_kb']:.3f}) |",
             f"| Answer minimum / negative maximum | {metrics['answer_min']:.3f} / {metrics['negative_max']:.3f} |",
             f"| Negative p95 coverage | {metrics['negative_p95']:.3f} |",
             "",
-            "The all-answerable citation count can include a `none` result whose best "
-            "candidate happens to match an expected target. The KB-only row counts only "
-            "evidence actually returned to the UI.",
+            "The internal candidate observation can include a `none` result whose best "
+            "candidate happens to match an expected target. Delivered citations require "
+            "`state == kb` and retain all answerable questions in the denominator. "
+            "The KB-only row is observational and never substitutes for the AC-22 gate.",
             "",
             "## Threshold And Hit Grid",
             "",
@@ -540,9 +555,9 @@ def _render_report(
             "## Results",
             "",
             "| ID | Scenario | Question | State | Best cov IDF | Hits | First citation | Quote | "
-            "Expected targets | First citation target | Top-N target | "
+            "Expected targets | Internal candidate target | First delivered target | Top-N target | "
             "Quote keyword | Chunk keyword | Content tokens | Result | Reason |",
-            "|---|---|---|---|---:|---:|---|---|---|---|---|---|---|---|---|",
+            "|---|---|---|---|---:|---:|---|---|---|---|---|---|---|---|---|---|",
         ]
     )
     for row in rows:
@@ -565,6 +580,7 @@ def _render_report(
                     _cell(row.first_quote),
                     _cell(_targets_text(row.expected_targets)),
                     "yes" if row.first_target_hit else "no",
+                    "yes" if row.first_delivered_hit else "no",
                     "yes" if row.top_n_target_hit else "no",
                     "yes" if row.quote_has_keyword else "no",
                     "yes" if row.chunk_has_keyword else "no",
@@ -585,8 +601,11 @@ def _render_report(
             "character proxy.",
             "- Text chunks are bounded by `CHUNK_MAX_CHARS`; tables use "
             "`TABLE_CHUNK_MAX_CHARS`.",
-            "- Full 45-case output retains `Gate:false` for M1 compatibility. M2 uses "
-            "the five explicit release criteria and is not the M1 precheck gate.",
+            "- Exact precheck runs apply the M1 three-condition gate. Unfiltered "
+            "45-case runs apply the M2 five-condition gate, including delivered "
+            "citation accuracy. Other subsets are observational only.",
+            "- Exit codes: `0` pass/observation, `1` gate failure, `2` invalid input. "
+            "A failed gate still writes its complete report.",
         ]
     )
     return "\n".join(lines) + "\n"
@@ -610,14 +629,22 @@ def main(argv: list[str] | None = None) -> int:
     cases = load_cases()
     precheck = load_precheck()
     precheck_mode = _is_precheck_ids(args.ids, precheck)
-    selected, subset = select_cases(
-        cases,
-        scenario=args.scenario,
-        ids=args.ids,
-    )
+    try:
+        selected, subset = select_cases(
+            cases,
+            scenario=args.scenario,
+            ids=args.ids,
+        )
+    except ValueError as exc:
+        print(f"input error: {exc}", file=sys.stderr)
+        return 2
     output = args.output or (PRECHECK_REPORT if precheck_mode else REPORT)
     rows = evaluate_cases(selected)
-    report = _render_report(rows, subset=subset, gate=precheck_mode)
+    report = _render_report(
+        rows,
+        subset=subset,
+        gate=precheck_mode or not subset,
+    )
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(report, encoding="utf-8", newline="\n")
 
@@ -627,14 +654,20 @@ def main(argv: list[str] | None = None) -> int:
         and metrics["negative_none_rate"] == 1.0
         and metrics["state_accuracy"] >= 0.93
     )
+    if not precheck_mode and not subset:
+        gate_passed = gate_passed and (
+            metrics["first_delivered_accuracy"] >= 0.95
+            and metrics["negative_max"] < RAG_COVERAGE_IDF_MIN
+        )
     print(
         f"wrote {output}: {len(rows)} cases, "
         f"answer_hit_rate={metrics['answer_hit_rate']:.3f}, "
         f"negative_none_rate={metrics['negative_none_rate']:.3f}, "
         f"first_citation_accuracy={metrics['first_citation_accuracy']:.3f}, "
+        f"first_delivered_accuracy={metrics['first_delivered_accuracy']:.3f}, "
         f"kb_first_citation_accuracy={metrics['first_citation_accuracy_kb']:.3f}"
     )
-    if precheck_mode and not gate_passed:
+    if (precheck_mode or not subset) and not gate_passed:
         return 1
     return 0
 

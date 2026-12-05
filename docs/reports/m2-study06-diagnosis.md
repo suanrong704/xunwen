@@ -1,5 +1,9 @@
 # M2 Study-06 First-Citation Diagnosis
 
+> **2026-12-05 correction:** The anticipated 29/30 pass below was incorrect. It included
+> `study-08`, which returns `none` and delivers no citation. CHG-12 fixes AC-22 at
+> 28/30 = 0.933; M2 has a recorded release-gate deviation. The ranking diagnosis remains valid.
+
 - **Status:** Accepted risk
 - **Date:** 2026-12-01
 - **Observed baseline:** `842632a` plus the diagnosis test in this change
