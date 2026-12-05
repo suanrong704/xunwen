@@ -1381,7 +1381,7 @@ IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区�
 - 上传 PDF、DOCX、XLSX、CSV、PPTX、TXT、MD 各一份。
 - 所有任务在 `PARSE_TIMEOUT_SECONDS + 10` 秒内进入 `ready` 或 `failed`，不得永久停留。
 - ready 文档满足 `page_count>0`、chunks 不变量和 UTF-8 输出。
-- 含纯标点页或结构块的 PPTX 与有效内容共存时仍进入 `ready`；零 token 草稿被跳过且 `seq` 连续，解析 meta 记录 `empty_text_chunk_skipped`。
+- 含纯标点或纯表情页/结构块的 PPTX 与有效内容共存时仍进入 `ready`；零 token 草稿被跳过且 `seq` 连续，解析 meta 记录 `empty_text_chunk_skipped`。
 - 全为纯标点的可解析 TXT 进入 `failed`，错误码为 `empty_text`，且不产生 chunks、FTS 或 `token_df` 行。
 
 **AC-05 页码与引用**

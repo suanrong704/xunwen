@@ -16,7 +16,8 @@ M2 delivers the no-model evidence loop:
 - FR-03 all seven upload formats through the real parser/index stack.
 - FR-06 canonical citation events, exact chunk lookup and the right evidence panel.
 - AC-04, AC-05 and AC-19. AC-22 was evaluated but did not pass.
-- Punctuation-only chunk drafts are skipped without invalidating valid content.
+- Punctuation-only and emoji-only chunk drafts are skipped without invalidating valid
+  content.
 - No SSE, model generation, web search, sharing, summaries, API Tokens or OpenAI endpoint.
 
 ## Tests
@@ -37,7 +38,7 @@ CHG-13 TXT/PPTX zero-token regressions and CHG-14 report-label regression.
 | AC | Evidence | Result |
 |---|---|---|
 | AC-04 | `test_m2_formats.py` uploads PDF, DOCX, XLSX, CSV, PPTX, TXT and MD through HTTP; all reach `ready`, page counts match and chunk pages stay in range | PASS |
-| Index robustness | `test_empty_token_formats.py` keeps valid TXT/PPTX chunks around punctuation, records `empty_text_chunk_skipped`, and maps all-punctuation TXT to `empty_text` | PASS |
+| Index robustness | `test_empty_token_formats.py` keeps valid TXT/PPTX chunks around punctuation/emoji, records `empty_text_chunk_skipped`, and maps all-punctuation TXT to `empty_text` | PASS |
 | AC-05 | `/evidence` returns a p7 citation for `page7.pdf`; `/api/chunks/{id}` returns the exact full chunk with `char_start/char_end`; browser click shows p7 and `666–765` | PASS |
 | AC-19 | Workspace deletion removes documents, jobs, chunks, FTS, token_df, messages, citations, web sources, summaries, shares, API tokens and usage events | PASS |
 | AC-22 | Four criteria pass; delivered first citation is 28/30 = 0.933, below 0.95 | FAIL |
@@ -138,8 +139,8 @@ the three regions in a readable order. All values rendered via safe text APIs.
 
 - `study-06` first citation is less specific than its second XLSX citation.
 - `study-08` remains a cross-document false negative.
-- PPTX or other parser output may contain punctuation-only drafts; they are skipped
-  with a metadata warning and do not occupy chunk sequence numbers.
+- PPTX or other parser output may contain punctuation-only or emoji-only drafts; they
+  are skipped with a metadata warning and do not occupy chunk sequence numbers.
 - Single-document workspace recall is not promised equal to the three-document
   evaluation workspace.
 - M3 has not started; SSE, generation, citation-number cleanup and three-state

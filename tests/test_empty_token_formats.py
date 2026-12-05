@@ -136,7 +136,7 @@ class EmptyTokenFormatsTest(unittest.TestCase):
         blank = presentation.slide_layouts[6]
         texts = [
             "第一页说明项目背景、研究方法和证据边界。",
-            "……！？。",
+            "……🙂👍🏽！？。",
             "第三页保留后续执行步骤和检查清单。",
         ]
         for text in texts:
@@ -152,7 +152,7 @@ class EmptyTokenFormatsTest(unittest.TestCase):
         presentation.save(output)
         return output.read_bytes()
 
-    def test_real_txt_and_pptx_keep_valid_chunks_around_punctuation(self):
+    def test_real_txt_and_pptx_keep_valid_chunks_around_zero_tokens(self):
         self._add_job(
             "txt-valid",
             "mixed.txt",
