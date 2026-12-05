@@ -1,8 +1,8 @@
 # M1 Precheck Gate
 
-**Generated at:** 2026-12-05T04:17:36Z
+**Generated at:** 2026-12-05T05:59:56Z
 **Subset:** true
-**Gate:** true
+**Gate applies:** true
 **Gate passed:** true
 **Gate mode:** M1 precheck gate
 **Threshold:** `RAG_COVERAGE_IDF_MIN=0.4`

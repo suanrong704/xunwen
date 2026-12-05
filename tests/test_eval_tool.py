@@ -61,7 +61,7 @@ class EvaluationToolTest(unittest.TestCase):
         rows = re.findall(r"^\| (?:study|job|create)-\d{2} \|", report, re.M)
         self.assertEqual(len(rows), 45)
         self.assertIn("**Subset:** false", report)
-        self.assertIn("**Gate:** true", report)
+        self.assertIn("**Gate applies:** true", report)
         self.assertIn("**Gate passed:** false", report)
         self.assertIn("M2 full 45-case gate", report)
         self.assertIn("First delivered citation target", report)
@@ -92,7 +92,7 @@ class EvaluationToolTest(unittest.TestCase):
                 0,
             )
             report = output.read_text(encoding="utf-8")
-        self.assertIn("**Gate:** false", report)
+        self.assertIn("**Gate applies:** false", report)
         self.assertIn("observational only", report)
 
     def test_invalid_selection_returns_input_error(self):
@@ -115,9 +115,26 @@ class EvaluationToolTest(unittest.TestCase):
         rows = re.findall(r"^\| (?:study|job|create)-\d{2} \|", report, re.M)
         self.assertEqual(len(rows), 12)
         self.assertIn("**Subset:** true", report)
-        self.assertIn("**Gate:** true", report)
+        self.assertIn("**Gate applies:** true", report)
         self.assertIn("First citation target", report)
         self.assertIn("**Gate mode:** M1 precheck gate", report)
+
+    def test_console_prioritizes_delivered_citation_metric(self):
+        output = StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            with redirect_stdout(output):
+                exit_code = main(
+                    ["--output", str(Path(tmp) / "report.md")]
+                )
+
+        console = output.getvalue()
+        candidate = "first_candidate_accuracy=0.967"
+        delivered = "first_delivered_accuracy=0.933"
+        self.assertEqual(exit_code, 1)
+        self.assertIn(candidate, console)
+        self.assertIn(delivered, console)
+        self.assertLess(console.index(delivered), console.index(candidate))
+        self.assertNotIn(", first_citation_accuracy=", console)
 
     def test_evaluation_uses_bounded_citation_event_quote(self):
         case = next(item for item in self.cases if item["id"] == "study-01")

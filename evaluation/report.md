@@ -1,8 +1,8 @@
 # M2 Retrieval Evaluation
 
-**Generated at:** 2026-12-05T05:34:36Z
+**Generated at:** 2026-12-05T05:59:56Z
 **Subset:** false
-**Gate:** true
+**Gate applies:** true
 **Gate passed:** false
 **Gate mode:** M2 full 45-case gate
 **Threshold:** `RAG_COVERAGE_IDF_MIN=0.4`

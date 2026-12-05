@@ -25,7 +25,7 @@
 - [x] Add unit tests using real frozen evaluation rows: candidate hits `29/30`, delivered hits `28/30`, M2 gate false, and default full-run exit `1`. Add exit-code tests for invalid input and observational subsets.
 - [x] Run the evaluation tests and observe the expected failures before editing production code.
 - [x] Add `first_delivered_hit = state == "kb" and first_target_hit`, a delivered metric with all answerable questions as denominator, and retain candidate/KB-only observations under explicit names.
-- [x] Use the delivered metric in the M2 five-condition gate. Emit `Gate:true/false` for an actual gate mode, with M1 precheck versus M2 full-run criteria and pass state. Subset reports remain observational.
+- [x] Use the delivered metric in the M2 five-condition gate. Emit `Gate applies:true/false` for gate applicability, with M1 precheck versus M2 full-run criteria and pass state. Subset reports remain observational.
 - [x] Return nonzero for either failed gate; catch CLI selection/input errors and return `2`. Check the frozen-input validator and all repository wrappers for exit-code assumptions.
 - [x] Record CHG-12, version the specification, update AC-22 and evaluation command semantics, and downgrade all M2 completion claims to conditional functional completion with the approved M3 deviation.
 - [x] Regenerate precheck and full reports; capture the full report's expected exit `1`. Verify no frozen input digest changes.

@@ -23,14 +23,14 @@ M2 delivers the no-model evidence loop:
 
 ```text
 app\.venv\Scripts\python.exe -m unittest discover -s tests -v
-Ran 91 tests: PASS
+Ran 92 tests: PASS
 
 app\.venv\Scripts\python.exe -m unittest tools\validate_fixtures.py tools\validate_corpus.py tools\validate_evaluation.py -v
 Ran 22 tests: PASS
 ```
 
-Total: 113 tests passing. The current application count includes the CHG-12 gate tests
-and CHG-13 TXT/PPTX zero-token regressions.
+Total: 114 tests passing. The current application count includes the CHG-12 gate tests,
+CHG-13 TXT/PPTX zero-token regressions and CHG-14 report-label regression.
 
 ## Acceptance Evidence
 
@@ -85,7 +85,7 @@ File: `evaluation/report.md`
 
 M2 five-condition gate: **FAIL**.
 
-The report now has `Gate:true`, `Gate passed:false`. Unfiltered evaluation applies
+The report now has `Gate applies:true`, `Gate passed:false`. Unfiltered evaluation applies
 answer hit `>=90%`, negative none `100%`, delivered first citation `>=95%`, state
 accuracy `>=93%` and `negative_max < 0.40`.
 

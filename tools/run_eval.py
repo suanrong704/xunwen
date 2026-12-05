@@ -468,7 +468,7 @@ def _render_report(
         "",
         f"**Generated at:** {generated_at}",
         f"**Subset:** {'true' if subset else 'false'}",
-        f"**Gate:** {'true' if gate or not subset else 'false'}",
+        f"**Gate applies:** {'true' if gate or not subset else 'false'}",
     ]
     if gate or not subset:
         gate_name = "M1 precheck" if subset else "M2 full 45-case"
@@ -663,8 +663,8 @@ def main(argv: list[str] | None = None) -> int:
         f"wrote {output}: {len(rows)} cases, "
         f"answer_hit_rate={metrics['answer_hit_rate']:.3f}, "
         f"negative_none_rate={metrics['negative_none_rate']:.3f}, "
-        f"first_citation_accuracy={metrics['first_citation_accuracy']:.3f}, "
         f"first_delivered_accuracy={metrics['first_delivered_accuracy']:.3f}, "
+        f"first_candidate_accuracy={metrics['first_citation_accuracy']:.3f}, "
         f"kb_first_citation_accuracy={metrics['first_citation_accuracy_kb']:.3f}"
     )
     if (precheck_mode or not subset) and not gate_passed:
