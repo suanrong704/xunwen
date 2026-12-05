@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 
 from backend.services.chunker import ChunkDraft
 from backend.services.tokenizer import normalize_tokens
@@ -10,6 +11,12 @@ from backend.services.tokenizer import normalize_tokens
 
 class IndexInconsistencyError(RuntimeError):
     pass
+
+
+@dataclass(frozen=True)
+class IndexResult:
+    indexed_count: int
+    skipped_count: int
 
 
 @contextmanager
@@ -173,7 +180,7 @@ def replace_document_chunks(
     chunks: Sequence[ChunkDraft],
     page_count: int,
     now: str,
-) -> int:
+) -> IndexResult:
     with indexing_transaction(conn):
         document = _document(conn, document_id)
         existing = conn.execute(
@@ -187,7 +194,16 @@ def replace_document_chunks(
                 f"ready document has no indexed chunks: {document_id}"
             )
 
-        if not chunks:
+        prepared: list[tuple[ChunkDraft, list[str]]] = []
+        skipped_count = 0
+        for chunk in chunks:
+            tokens = normalize_tokens(chunk.text)
+            if not tokens:
+                skipped_count += 1
+                continue
+            prepared.append((chunk, tokens))
+
+        if not prepared:
             _update_document_and_job(
                 conn,
                 document_id,
@@ -197,15 +213,10 @@ def replace_document_chunks(
                 now,
                 page_count,
             )
-            return 0
+            return IndexResult(0, skipped_count)
 
         deltas: Counter[str] = Counter()
-        for seq, chunk in enumerate(chunks, start=1):
-            tokens = normalize_tokens(chunk.text)
-            if not tokens:
-                raise IndexInconsistencyError(
-                    f"chunk {document_id}/{seq} has no tokens"
-                )
+        for seq, (chunk, tokens) in enumerate(prepared, start=1):
             cursor = conn.execute(
                 """
                 INSERT INTO chunks(
@@ -242,7 +253,7 @@ def replace_document_chunks(
             now,
             page_count,
         )
-        return len(chunks)
+        return IndexResult(len(prepared), skipped_count)
 
 
 def mark_document_failed(

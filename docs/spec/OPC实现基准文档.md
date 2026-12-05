@@ -1,7 +1,7 @@
 # 循文 P0 开发规格与验收基准
 
-> 文档状态：V3.7
-> 生效日期：2026-11-30  
+> 文档状态：V3.8
+> 生效日期：2026-12-05
 > 适用范围：结课版 P0 的产品行为、技术契约、验收标准和发布边界  
 > 自研代码许可：Apache-2.0
 
@@ -237,6 +237,7 @@
 | ADR-023 | DOCX 可选启用同页相邻短节合并；两段均小于 `CHUNK_MIN_CHARS` 且合并后不超过 `CHUNK_MAX_CHARS` 时才合并 | 改善标题密集 DOCX 的逐 chunk 覆盖率，同时保持页码硬边界和其他格式行为不变 | 跨页合并、合并重叠 chunk、对 PDF 静默启用或绕过 45 题门禁 |
 
 CHG-12（2026-12-05）明确 M2 起的 AC-22 只计算实际交付的 first citation；产品负责人接受 28/30 的已知偏差并允许 M3 开发，但不豁免 G3/发布门禁。
+CHG-13（2026-12-05）明确零内容 token 的 chunk 草稿在索引阶段跳过；有效草稿仍按原顺序连续编号，全部草稿均为零 token 时才以 `empty_text` 失败。
 
 ### 4.2 运行模型
 
@@ -596,7 +597,7 @@ CREATE INDEX idx_api_tokens_workspace ON api_tokens(workspace_id);
 14. `api_tokens.hash` 只保存 Token 的 SHA-256，不保存明文。
 15. `provider_keys.key_enc` 不得保存明文。P0 不提供 provider key 管理接口，该表为预留结构。
 16. `documents.path` 保存相对于 `app/data/files` 的路径；解析后的绝对路径必须仍位于数据目录内。
-17. 文档状态置为 `ready` 前必须已有至少 1 条 chunk；否则置为 `failed`，错误码 `empty_text`。
+17. 文档状态置为 `ready` 前必须已有至少 1 条可索引 chunk；写入前对每个草稿执行 `normalize_tokens(chunk.text)`，零 token 草稿不得写入 chunks/FTS，也不得占用 `seq`。其余 chunk 按原顺序从 1 连续编号；全部草稿均为零 token 时置为 `failed`，错误码 `empty_text`。发生跳过时在解析 meta 的 `warnings` 中记录 `empty_text_chunk_skipped`，不得把该警告写入 `documents.err`。
 18. 数据库版本由 `PRAGMA user_version` 记录；迁移文件按文件名顺序执行，每个版本只执行一次。
 19. `token_df` 必须以 `workspace_id` 隔离；`df` 等于该工作区内包含 token 的 ready chunks 数，`N` 等于该工作区 ready chunks 总数。
 20. chunk 新增、删除、重切或文档状态变化时，`token_df` 必须在同一事务中同步更新；不得使用其他工作区或未就绪文档计算 IDF。
@@ -1071,10 +1072,13 @@ GET /licenses.json
 写入顺序：
 
 1. 在事务内删除该文档的旧 chunks 和对应 FTS 行。
-2. 按顺序插入 chunks。
-3. 用 `" ".join(normalize_tokens(chunk.text))` 生成 `text_tokens`，再用 chunks 的 `rowid` 插入 `chunks_fts(text_tokens)`。
-4. 查询该文档的 chunk 数；为 0 时回滚并置为 `failed`、错误码 `empty_text`。
-5. chunk 数至少为 1 时更新文档状态为 `ready`。
+2. 对每个草稿执行 `normalize_tokens(chunk.text)`；零 token 草稿跳过并计数，不得因单个纯标点块把可索引文档判为损坏。
+3. 过滤后为 0 条时，将 document/job 置为 `failed`、错误码 `empty_text`，并返回内部结果 `{indexed_count: 0, skipped_count: n}`。
+4. 对过滤后的草稿按原顺序从 `seq=1` 连续编号并插入 chunks。
+5. 用 `" ".join(normalize_tokens(chunk.text))` 生成 `text_tokens`，再用 chunks 的 `rowid` 插入 `chunks_fts(text_tokens)`。
+6. 过滤后至少 1 条时更新文档状态为 `ready`，并返回内部结果 `{indexed_count: n, skipped_count: m}`。
+
+解析队列只在日志中记录文档 ID 和跳过数量，记录 `empty_text_chunk_skipped` 警告时不得写入正文；该规则不新增数据库迁移，也不改变检索排序、冻结语料或 AC-22 阈值。
 
 ### 8.7 场景识别
 
@@ -1376,6 +1380,8 @@ IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区�
 - 上传 PDF、DOCX、XLSX、CSV、PPTX、TXT、MD 各一份。
 - 所有任务在 `PARSE_TIMEOUT_SECONDS + 10` 秒内进入 `ready` 或 `failed`，不得永久停留。
 - ready 文档满足 `page_count>0`、chunks 不变量和 UTF-8 输出。
+- 含纯标点页或结构块的 PPTX 与有效内容共存时仍进入 `ready`；零 token 草稿被跳过且 `seq` 连续，解析 meta 记录 `empty_text_chunk_skipped`。
+- 全为纯标点的可解析 TXT 进入 `failed`，错误码为 `empty_text`，且不产生 chunks、FTS 或 `token_df` 行。
 
 **AC-05 页码与引用**
 

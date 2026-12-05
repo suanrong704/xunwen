@@ -280,6 +280,85 @@ class IndexTest(unittest.TestCase):
         )
         self._assert_df_matches_chunks("w1")
 
+    def test_zero_token_drafts_are_skipped_with_contiguous_sequences(self):
+        result = replace_document_chunks(
+            self.conn,
+            "d1",
+            [
+                chunk("alpha beta", 0, page_no=1, section="第一节"),
+                chunk("……！？。", 20, page_no=2, section="第二节"),
+                chunk("gamma delta", 40, page_no=3, section="第三节"),
+            ],
+            3,
+            self.now,
+        )
+
+        self.assertEqual(result.indexed_count, 2)
+        self.assertEqual(result.skipped_count, 1)
+        document = self.conn.execute(
+            "SELECT status, page_count, err FROM documents WHERE id='d1'"
+        ).fetchone()
+        self.assertEqual(tuple(document), ("ready", 3, None))
+        rows = self.conn.execute(
+            """
+            SELECT c.id, c.seq, c.page_no, c.section, f.text_tokens
+            FROM chunks c
+            JOIN chunks_fts f ON f.rowid=c.rowid
+            WHERE c.document_id='d1'
+            ORDER BY c.seq
+            """
+        ).fetchall()
+        self.assertEqual(
+            [tuple(row) for row in rows],
+            [
+                ("d1:1", 1, 1, "第一节", "alpha beta"),
+                ("d1:2", 2, 3, "第三节", "gamma delta"),
+            ],
+        )
+        self._assert_df_matches_chunks("w1")
+
+    def test_all_zero_token_drafts_fail_empty_text_after_filtering(self):
+        result = replace_document_chunks(
+            self.conn,
+            "d1",
+            [
+                chunk("……！？。", 0, page_no=1),
+                chunk("   ", 10, page_no=2),
+            ],
+            2,
+            self.now,
+        )
+
+        self.assertEqual(result.indexed_count, 0)
+        self.assertEqual(result.skipped_count, 2)
+        self.assertEqual(
+            tuple(
+                self.conn.execute(
+                    "SELECT status, page_count, err FROM documents WHERE id='d1'"
+                ).fetchone()
+            ),
+            ("failed", 2, "empty_text"),
+        )
+        self.assertEqual(
+            tuple(
+                self.conn.execute(
+                    "SELECT status, err FROM jobs WHERE id='j1'"
+                ).fetchone()
+            ),
+            ("failed", "empty_text"),
+        )
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM chunks WHERE document_id='d1'"
+            ).fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            self.conn.execute("SELECT COUNT(*) FROM chunks_fts").fetchone()[0],
+            0,
+        )
+        self._assert_df_matches_chunks("w1")
+
     def test_missing_fts_row_aborts_removal_before_chunks_are_deleted(self):
         self._replace("d1", [chunk("alpha beta", 0), chunk("beta gamma", 20)])
         first_rowid = self.conn.execute(
