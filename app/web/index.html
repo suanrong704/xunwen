@@ -9,15 +9,74 @@
     <script defer src="/static/app.js"></script>
   </head>
   <body>
-    <main class="shell">
-      <header>
-        <p class="eyebrow">本地知识库</p>
-        <h1>循文</h1>
-        <p>答案有据，未找到就说未找到。</p>
-      </header>
-      <section class="status" aria-live="polite">
-        <p id="service-status">正在检查本地服务...</p>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow" data-i18n="brandEyebrow"></p>
+        <h1 data-i18n="brandTitle"></h1>
+      </div>
+      <p data-i18n="brandPromise"></p>
+    </header>
+
+    <p id="service-status" class="notice" aria-live="polite"></p>
+
+    <main class="workspace-grid">
+      <aside class="panel rail">
+        <section class="stack">
+          <h2 data-i18n="authTitle"></h2>
+          <form id="auth-form" class="stack compact">
+            <label>
+              <span data-i18n="emailLabel"></span>
+              <input id="auth-email" type="email" autocomplete="email" required>
+            </label>
+            <label>
+              <span data-i18n="passwordLabel"></span>
+              <input id="auth-password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required>
+            </label>
+            <div class="button-row">
+              <button id="login-button" type="submit" data-i18n="loginButton"></button>
+              <button id="register-button" type="button" class="secondary" data-i18n="registerButton"></button>
+            </div>
+          </form>
+          <p id="auth-status" class="muted" aria-live="polite"></p>
+        </section>
+
+        <section class="stack">
+          <h2 data-i18n="workspaceTitle"></h2>
+          <form id="workspace-form" class="button-row">
+            <input id="workspace-name" required data-i18n-placeholder="workspaceNamePlaceholder">
+            <button type="submit" data-i18n="createWorkspaceButton"></button>
+          </form>
+          <div id="workspace-list" class="list"></div>
+        </section>
+
+        <section class="stack">
+          <h2 data-i18n="documentTitle"></h2>
+          <form id="upload-form" class="stack compact">
+            <input id="document-file" type="file" required>
+            <button id="upload-button" type="submit" data-i18n="uploadButton"></button>
+          </form>
+          <p id="upload-status" class="muted" aria-live="polite"></p>
+          <div id="document-list" class="list"></div>
+        </section>
+      </aside>
+
+      <section class="panel conversation">
+        <h2 data-i18n="questionTitle"></h2>
+        <form id="question-form" class="question-form">
+          <label class="sr-only" for="question-input" data-i18n="questionTitle"></label>
+          <textarea id="question-input" rows="3" required data-i18n-placeholder="questionPlaceholder"></textarea>
+          <button id="ask-button" type="submit" data-i18n="askButton"></button>
+        </form>
+        <div id="answer-state" class="state-badge" aria-live="polite"></div>
+        <p id="answer-text" class="answer-copy"></p>
+        <div id="citation-list" class="citation-list" aria-label="citations"></div>
       </section>
+
+      <aside class="panel evidence">
+        <h2 id="evidence-title" data-i18n="evidenceTitle"></h2>
+        <p id="evidence-meta" class="muted"></p>
+        <article id="evidence-text" class="evidence-copy"></article>
+      </aside>
     </main>
   </body>
 </html>

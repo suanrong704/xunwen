@@ -14,9 +14,14 @@
 | Cases file | `cases.json` |
 | Cases SHA-256 | `add71aa8f2bd1af8c2026788de95592f1be684505a00ede356b87fd177d944c7` |
 | Precheck file | `precheck.json` |
-| Precheck SHA-256 | `f60eb6f72100358bdf3834f1511f06bccf0b8b19d53eaea90422bc1326219b84` |
+| Precheck SHA-256 | `1841132db9b07fb161f54a15a849ae652d8b72446c048231b159012dab185c2a` |
 | Stopwords SHA-256 | `99c79ab549d93f93531215f09182da78fc463014ad49000c52efa95f3dfbdd7d` |
 | Token rules SHA-256 | `6219883d7cfc644c40b0df933e9aa9333ac677226dcb7491a16ab05114ac715a` |
+
+The precheck digest is the canonical LF encoding. The earlier
+`f60eb6f72100358bdf3834f1511f06bccf0b8b19d53eaea90422bc1326219b84` value was a
+Windows CRLF-specific rendering of identical JSON content; CHG-20261201-11 records
+the encoding-only correction.
 
 Corpus contains three files in each of study, job, and create. The complete
 per-file list and digest are authoritative in `corpus.sha256`.

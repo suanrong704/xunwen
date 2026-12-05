@@ -124,16 +124,27 @@ def process_document_job(job_id: str, settings: Settings) -> None:
             output_dir = settings.data_dir / "parsed"
             parsed = read_parsed(output_dir, job["document_id"])
             warnings_before = list(parsed.warnings)
-            chunks = build_chunks(parsed)
-            if parsed.warnings != warnings_before:
-                write_parsed(parsed, output_dir, job["document_id"])
-            replace_document_chunks(
+            chunks = build_chunks(
+                parsed,
+                merge_short_sections=(extension == "docx"),
+            )
+            result = replace_document_chunks(
                 conn,
                 job["document_id"],
                 chunks,
                 parsed.page_count,
                 utc_now(),
             )
+            if result.skipped_count:
+                logger.warning(
+                    "skipped %d empty-text chunks for document %s",
+                    result.skipped_count,
+                    job["document_id"],
+                )
+                if "empty_text_chunk_skipped" not in parsed.warnings:
+                    parsed.warnings.append("empty_text_chunk_skipped")
+            if parsed.warnings != warnings_before:
+                write_parsed(parsed, output_dir, job["document_id"])
         except Exception:
             logger.exception("document indexing failed for job %s", job_id)
             mark_document_failed(

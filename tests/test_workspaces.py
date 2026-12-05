@@ -155,6 +155,101 @@ class WorkspaceTest(unittest.TestCase):
                         """,
                         (workspace_id, "2026-12-01T00:00:00Z"),
                     )
+                    conn.execute(
+                        """
+                        INSERT INTO messages(
+                            id, workspace_id, user_id, role, content, state,
+                            created_at
+                        ) VALUES (
+                            'message-user', ?, ?, 'user', '问题',
+                            NULL, '2026-12-01T00:00:00Z'
+                        )
+                        """,
+                        (workspace_id, user_id),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO messages(
+                            id, workspace_id, user_id, role, content, state,
+                            created_at
+                        ) VALUES (
+                            'message-assistant', ?, ?, 'assistant', '回答',
+                            'kb', '2026-12-01T00:00:01Z'
+                        )
+                        """,
+                        (workspace_id, user_id),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO citations(
+                            id, message_id, chunk_id, score, page_no, section,
+                            quote
+                        ) VALUES (
+                            'citation-delete', 'message-assistant',
+                            'chunk-delete', 1.0, 1, '', 'test'
+                        )
+                        """
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO web_sources(
+                            id, message_id, ordinal, title, url, quote
+                        ) VALUES (
+                            'web-delete', 'message-assistant', 1,
+                            'test', 'https://example.com', 'quote'
+                        )
+                        """
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO summaries(
+                            id, workspace_id, document_id, text, status,
+                            edited, err, created_at, updated_at
+                        ) VALUES (
+                            'summary-delete', ?, 'doc-delete', 'summary',
+                            'ready', 0, NULL,
+                            '2026-12-01T00:00:00Z',
+                            '2026-12-01T00:00:00Z'
+                        )
+                        """,
+                        (workspace_id,),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO shares(
+                            id, workspace_id, slug, expires_at, enabled,
+                            created_at
+                        ) VALUES (
+                            'share-delete', ?, 'slug-delete',
+                            '2026-12-08T00:00:00Z', 1,
+                            '2026-12-01T00:00:00Z'
+                        )
+                        """,
+                        (workspace_id,),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO api_tokens(
+                            id, tenant_id, workspace_id, name, hash, created_at
+                        ) SELECT
+                            'token-delete', tenant_id, ?, 'test',
+                            'hash-delete', '2026-12-01T00:00:00Z'
+                        FROM users WHERE id=?
+                        """,
+                        (workspace_id, user_id),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO usage_events(
+                            id, ts, tenant_id, user_id, workspace_id, action,
+                            units, model_source, cost_est
+                        ) SELECT
+                            'usage-delete', '2026-12-01T00:00:00Z', tenant_id,
+                            id, ?, 'test', 1, NULL, NULL
+                        FROM users WHERE id=?
+                        """,
+                        (workspace_id, user_id),
+                    )
                     conn.commit()
                 finally:
                     conn.close()
@@ -168,14 +263,32 @@ class WorkspaceTest(unittest.TestCase):
 
                 conn = sqlite3.connect(settings.db_path)
                 try:
-                    for table in ("documents", "jobs", "chunks", "token_df", "workspaces"):
-                        count = conn.execute(
-                            f"SELECT COUNT(*) FROM {table} WHERE workspace_id=?",
-                            (workspace_id,),
-                        ).fetchone()[0] if table != "workspaces" else conn.execute(
-                            "SELECT COUNT(*) FROM workspaces WHERE id=?",
-                            (workspace_id,),
-                        ).fetchone()[0]
+                    queries = {
+                        "documents": "SELECT COUNT(*) FROM documents WHERE workspace_id=?",
+                        "jobs": "SELECT COUNT(*) FROM jobs WHERE workspace_id=?",
+                        "chunks": "SELECT COUNT(*) FROM chunks WHERE workspace_id=?",
+                        "token_df": "SELECT COUNT(*) FROM token_df WHERE workspace_id=?",
+                        "messages": "SELECT COUNT(*) FROM messages WHERE workspace_id=?",
+                        "citations": """
+                            SELECT COUNT(*) FROM citations
+                            WHERE message_id IN (
+                              SELECT id FROM messages WHERE workspace_id=?
+                            )
+                        """,
+                        "web_sources": """
+                            SELECT COUNT(*) FROM web_sources
+                            WHERE message_id IN (
+                              SELECT id FROM messages WHERE workspace_id=?
+                            )
+                        """,
+                        "summaries": "SELECT COUNT(*) FROM summaries WHERE workspace_id=?",
+                        "shares": "SELECT COUNT(*) FROM shares WHERE workspace_id=?",
+                        "api_tokens": "SELECT COUNT(*) FROM api_tokens WHERE workspace_id=?",
+                        "usage_events": "SELECT COUNT(*) FROM usage_events WHERE workspace_id=?",
+                        "workspaces": "SELECT COUNT(*) FROM workspaces WHERE id=?",
+                    }
+                    for table, query in queries.items():
+                        count = conn.execute(query, (workspace_id,)).fetchone()[0]
                         self.assertEqual(count, 0, table)
                     self.assertEqual(
                         conn.execute(

@@ -93,6 +93,13 @@ class M1EndToEndTest(unittest.TestCase):
                     headers=headers,
                 ).json()
                 self.assertTrue(any(chunk["page_no"] == 7 for chunk in chunks))
+                evidence = client.post(
+                    f"/api/workspaces/{workspace_id}/evidence",
+                    headers=headers,
+                    json={"question": "第 7 页规则是什么？", "top_k": 8},
+                ).json()
+                self.assertEqual(evidence["state"], "kb")
+                self.assertEqual(evidence["citations"][0]["page"], 7)
 
                 scanned = client.post(
                     f"/api/workspaces/{workspace_id}/documents",

@@ -1,7 +1,7 @@
 # 循文 P0 开发规格与验收基准
 
-> 文档状态：V3.5
-> 生效日期：2026-11-30  
+> 文档状态：V3.9
+> 生效日期：2026-12-05
 > 适用范围：结课版 P0 的产品行为、技术契约、验收标准和发布边界  
 > 自研代码许可：Apache-2.0
 
@@ -233,6 +233,12 @@
 | ADR-019 | P0 节标题权重暂设为 `1.0`；最终排序按 IDF 覆盖率、hits、BM25、文档名、页码确定性决胜 | 标题字段尚未真实落地，1.5 代理权重无净收益且会改变负样本上限；并列不能依赖文件系统顺序 | 依赖 `Path.iterdir()` 顺序、浮点并列随机取首项或在无 section 数据时强行加权 |
 | ADR-020 | M1 使用应用工厂、单 worker 线程和单解析子进程；健康检查与 worker 输入使用固定 JSON 契约 | 保证测试可注入临时配置，并让串行队列和子进程边界可独立验证 | 在 import 时绑定生产数据库、全局启动匿名线程或拼接命令字符串传参 |
 | ADR-021 | JWT 中间件只作用于 `/api/*`；`tenant_id` claim 仅作一致性断言，真实租户从数据库用户记录读取 | 防止静态页面被误拦截，也防止伪造 claim 直接成为授权来源 | 用 JWT claim 直接过滤租户数据，或让首页/health/static/vendor 依赖 Bearer |
+| ADR-022 | M2 `/evidence` 是长期保留的非流式证据接口；M3 `/chat` 复用同一个 `EvidenceService` 与 citation DTO，完整原文按 `chunk_id` 单独获取 | 无模型证据闭环可独立测试，M3 不需要复制检索、三态或持久化逻辑；citation 事件保持小载荷 | 把 `/evidence` 当作临时死接口，在 `/chat` 中重写检索/状态逻辑，或把完整 chunk 正文嵌入 citation 事件 |
+| ADR-023 | DOCX 可选启用同页相邻短节合并；两段均小于 `CHUNK_MIN_CHARS` 且合并后不超过 `CHUNK_MAX_CHARS` 时才合并 | 改善标题密集 DOCX 的逐 chunk 覆盖率，同时保持页码硬边界和其他格式行为不变 | 跨页合并、合并重叠 chunk、对 PDF 静默启用或绕过 45 题门禁 |
+
+CHG-12（2026-12-05）明确 M2 起的 AC-22 只计算实际交付的 first citation；产品负责人接受 28/30 的已知偏差并允许 M3 开发，但不豁免 G3/发布门禁。
+CHG-13（2026-12-05）明确零内容 token 的 chunk 草稿在索引阶段跳过；有效草稿仍按原顺序连续编号，全部草稿均为零 token 时才以 `empty_text` 失败。
+CHG-14（2026-12-05）明确报告用 `Gate applies` 表示是否应用门禁，命令行先输出交付引用指标，内部候选指标命名为 `first_candidate_accuracy`。
 
 ### 4.2 运行模型
 
@@ -592,7 +598,7 @@ CREATE INDEX idx_api_tokens_workspace ON api_tokens(workspace_id);
 14. `api_tokens.hash` 只保存 Token 的 SHA-256，不保存明文。
 15. `provider_keys.key_enc` 不得保存明文。P0 不提供 provider key 管理接口，该表为预留结构。
 16. `documents.path` 保存相对于 `app/data/files` 的路径；解析后的绝对路径必须仍位于数据目录内。
-17. 文档状态置为 `ready` 前必须已有至少 1 条 chunk；否则置为 `failed`，错误码 `empty_text`。
+17. 文档状态置为 `ready` 前必须已有至少 1 条可索引 chunk；写入前对每个草稿执行 `normalize_tokens(chunk.text)`，零 token 草稿不得写入 chunks/FTS，也不得占用 `seq`。其余 chunk 按原顺序从 1 连续编号；全部草稿均为零 token 时置为 `failed`，错误码 `empty_text`。发生跳过时在解析 meta 的 `warnings` 中记录 `empty_text_chunk_skipped`，不得把该警告写入 `documents.err`。
 18. 数据库版本由 `PRAGMA user_version` 记录；迁移文件按文件名顺序执行，每个版本只执行一次。
 19. `token_df` 必须以 `workspace_id` 隔离；`df` 等于该工作区内包含 token 的 ready chunks 数，`N` 等于该工作区 ready chunks 总数。
 20. chunk 新增、删除、重切或文档状态变化时，`token_df` 必须在同一事务中同步更新；不得使用其他工作区或未就绪文档计算 IDF。
@@ -711,6 +717,53 @@ Content-Type: text/event-stream
 
 `top_k` 范围为 1–`MAX_TOP_K`。工作区仍有文档处于 `pending`、`parsing` 或 `chunking` 时允许提问，但只能检索已就绪文档；响应中不放未完成文档。
 
+M2 无模型证据入口：
+
+```text
+POST /api/workspaces/{wid}/evidence
+Content-Type: application/json
+body: {"question":"...","top_k":8}
+200:
+{
+  "message_id": "...",
+  "state": "kb|none",
+  "citations": [
+    {
+      "n": 1,
+      "chunk_id": "...",
+      "doc": "制度.pdf",
+      "page": 3,
+      "section": "第二章 考勤",
+      "quote": "...",
+      "score": 0.62
+    }
+  ]
+}
+```
+
+`/evidence` 在 M3 后继续保留，用于无模型演示、自动验收和 API 调用；M3 的 `/chat` 必须复用同一
+`EvidenceService` 和 citation DTO，不得复制检索或三态判定。`top_k` 范围和 ready-only 规则与
+`/chat` 相同；M2 最多返回 `min(PROMPT_TOP_N, top_k)` 个 citation，`state=none` 时 citations 为空。
+
+完整 chunk 详情：
+
+```text
+GET /api/chunks/{chunk_id}
+200:
+{
+  "chunk_id": "...",
+  "document_id": "...",
+  "doc": "制度.pdf",
+  "page": 3,
+  "section": "第二章 考勤",
+  "char_start": 120,
+  "char_end": 480,
+  "text": "完整 chunk 原文"
+}
+```
+
+该端点只允许当前租户访问，且只返回 ready 文档中的 chunk。
+
 事件类型：
 
 | event | data |
@@ -731,6 +784,11 @@ Content-Type: text/event-stream
 5. 同一条回答只允许一种证据来源，禁止混用 `[n]` 和网络编号。
 6. 服务端只保留已发 `citation` 范围内的 `[n]`；越界标记直接剥离。
 7. 引用 `quote` 最长 `CITATION_QUOTE_MAX_CHARS` 个字符。
+
+`quote` 是 `chunk.text` 的确定性展示窗口，最多 `CITATION_QUOTE_MAX_CHARS` 个字符；优先从查询
+token 在原文中最早出现的位置向前保留上下文，找不到原文位置时从 `chunk.text` 开头截取。
+`quote` 不参与 AC-22 关键词门禁；门禁只读取 `chunks.text` 全文。完整正文由
+`GET /api/chunks/{chunk_id}` 获取，不嵌入 citation 事件。
 
 服务端最多发送 `min(PROMPT_TOP_N, top_k)` 条 `citation`；`web` 状态最多发送同样数量的 `web_source`。其余候选项不进入事件流，也不进入提示词。
 
@@ -1010,14 +1068,18 @@ GET /licenses.json
 6. `tokens` 为 `jieba.lcut_for_search(text)` 的词数。
 7. 页码是 chunk 的硬边界，任何 chunk 不得跨页。同一页面内可将同节句子聚合到目标长度，但不得为了达到 `CHUNK_MIN_CHARS` 跨节合并。
 8. 同一页同一节的最后一个结构块不足 `CHUNK_MIN_CHARS` 时独立成块，并在解析 meta 的 `warnings` 中记录 `short_chunk`；不得与下一页或下一节合并。
+9. DOCX 可按 ADR-023 启用受限合并：同页、相邻且当前两段均小于 `CHUNK_MIN_CHARS`，合并后不超过 `CHUNK_MAX_CHARS`；合并 section 以 `；` 连接。PDF、XLSX、CSV、PPTX、TXT、MD 不得自动启用该规则。
 
 写入顺序：
 
 1. 在事务内删除该文档的旧 chunks 和对应 FTS 行。
-2. 按顺序插入 chunks。
-3. 用 `" ".join(normalize_tokens(chunk.text))` 生成 `text_tokens`，再用 chunks 的 `rowid` 插入 `chunks_fts(text_tokens)`。
-4. 查询该文档的 chunk 数；为 0 时回滚并置为 `failed`、错误码 `empty_text`。
-5. chunk 数至少为 1 时更新文档状态为 `ready`。
+2. 对每个草稿执行 `normalize_tokens(chunk.text)`；零 token 草稿跳过并计数，不得因单个纯标点块把可索引文档判为损坏。
+3. 过滤后为 0 条时，将 document/job 置为 `failed`、错误码 `empty_text`，并返回内部结果 `{indexed_count: 0, skipped_count: n}`。
+4. 对过滤后的草稿按原顺序从 `seq=1` 连续编号并插入 chunks。
+5. 用 `" ".join(normalize_tokens(chunk.text))` 生成 `text_tokens`，再用 chunks 的 `rowid` 插入 `chunks_fts(text_tokens)`。
+6. 过滤后至少 1 条时更新文档状态为 `ready`，并返回内部结果 `{indexed_count: n, skipped_count: m}`。
+
+解析队列只在日志中记录文档 ID 和跳过数量，记录 `empty_text_chunk_skipped` 警告时不得写入正文；该规则不新增数据库迁移，也不改变检索排序、冻结语料或 AC-22 阈值。
 
 ### 8.7 场景识别
 
@@ -1319,13 +1381,15 @@ IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区�
 - 上传 PDF、DOCX、XLSX、CSV、PPTX、TXT、MD 各一份。
 - 所有任务在 `PARSE_TIMEOUT_SECONDS + 10` 秒内进入 `ready` 或 `failed`，不得永久停留。
 - ready 文档满足 `page_count>0`、chunks 不变量和 UTF-8 输出。
+- 含纯标点或纯表情页/结构块的 PPTX 与有效内容共存时仍进入 `ready`；零 token 草稿被跳过且 `seq` 连续，解析 meta 记录 `empty_text_chunk_skipped`。
+- 全为纯标点的可解析 TXT 进入 `failed`，错误码为 `empty_text`，且不产生 chunks、FTS 或 `token_df` 行。
 
 **AC-05 页码与引用**
 
 - 使用一份内容只在第 7 页出现的固定 PDF。
 - 提出对应问题，首个 citation 的 `page` 为 7。
-- citation 的 quote 能在解析结果中定位到对应字符区间。
-- 点击或按 chunk id 查询可获得同一原文。
+- citation 的 `chunk_id` 可查询完整原文，返回的 `char_start`、`char_end` 与 quote 可定位到同一 chunk。
+- 关键词门禁读取完整 `chunks.text`，不读取截断后的 quote。
 
 **AC-06 扫描件边界**
 
@@ -1452,7 +1516,7 @@ IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区�
 - 对无答案题，`state` 必须为 `none`。
 - citation 的文档名和页码必须同时属于该题的 `expected_targets`。
 - `acceptable_keywords` 的门禁基于 citation 对应 chunk 的完整 `text`，至少包含一个关键词即通过；不得用截断后的 `quote` 代替 chunk 全文判定。
-- 自动生成 `evaluation/report.md`，包含每题 `content_tokens`、`best_hits`、`best_cov_idf`、state、`expected_targets`、实际 citation、`quote_has_keyword`、`chunk_has_keyword`、目标文档页是否命中、first citation 是否命中 `expected_targets`、三场景混淆矩阵、命中率、引用正确率和失败原因。
+- 自动生成 `evaluation/report.md`，包含每题 `content_tokens`、`best_hits`、`best_cov_idf`、state、`expected_targets`、实际 citation、`quote_has_keyword`、`chunk_has_keyword`、目标文档页是否命中、内部 first candidate 与实际交付的 first citation 是否分别命中 `expected_targets`、三场景混淆矩阵、命中率、引用正确率和失败原因。
 - `quote_has_keyword` 只作观测，不参与 AC-22 门禁；`chunk_has_keyword` 才参与门禁。
 - 报告记录 `STOPWORDS_FILE`、`TOKEN_RULES_FILE` 和 `jieba` 版本的 SHA-256 或锁定版本，确保不同机器结果可比。
 - 报告列出所有无答案题的最佳覆盖率分布，并计算 `p95`（线性插值）。
@@ -1460,7 +1524,9 @@ IDF 覆盖率必须逐 chunk 独立计算，`df` 和 `N` 只取当前工作区�
 - `RAG_MIN_HITS` 初始值为 2；评测至少对比 1、2、3 三个候选值，结合短查询规则和 45 题结果选定并回填报告。
 - 报告单列同义改写导致的 false negative，作为 P0 已知代价；P1 才允许用向量检索或查询扩展弥补。
 - 发布门要求：检索命中率不低于 90%，无答案 `none` 准确率 100%，引用页码正确率不低于 95%，整体 state 准确率不低于 93%。
-- “引用页码正确率”按 first citation 是否命中任一 `expected_targets` 计算；M1 预评测必须报告该观测值，但不作为 M1 门禁，M2/G3 才正式判定。
+- “引用页码正确率”自 M2 起使用 `first_delivered_hit`：仅当 `state == "kb"` 且实际首条 citation 命中任一 `expected_targets` 才计数，分母固定为全部 30 道可答题。`first_target_hit` 保留内部候选观测，KB-only 比例也不得替代门禁；M1 历史报告不回溯重算。M1 预评测只报告该观测，不作门禁。
+- 精确 12 题预检应用 M1 三项门禁；无过滤的 45 题运行应用 M2 五项门禁，两者都在报告中写 `Gate applies:true` 和实际 `Gate passed`。其他子集写 `Gate applies:false` 并明确只作观测。命令行按 `first_delivered_accuracy`、`first_candidate_accuracy`、`kb_first_citation_accuracy` 的顺序输出，其中 candidate 值仅为内部观测。进程退出码固定为：通过或子集观测 `0`、门禁失败 `1`、输入错误 `2`；门禁失败也必须先写完整报告。
+- M2 实测交付引用正确率为 `28/30 = 93.3%`，未达到 95%。产品负责人批准将其登记为已知偏差并继续 M3，但 M2 不得标为门禁通过，G3 和 P0 发布仍必须满足 AC-22。
 - 冻结记录必须同时登记页面代理与 chunk 级近似结果；页面代理值不得替代 M2 的真实 chunk 重校准。单文档工作区结果作为风险观测保留。
 - 无答案 100% 是硬门。若按上面的阈值公式无法达到 90% 命中率，评测必须失败并触发 `CHG`；不得由脚本自动降低门限或删除题目。
 - 经产品负责人明确批准的 `CHG` 才可把命中率临时降为 85%。被判定为 `low_discrimination` 的题目仍保留在 `evaluation/cases.json`，在报告中单列，不得静默消失。
